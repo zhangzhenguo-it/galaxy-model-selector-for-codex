@@ -1,0 +1,21 @@
+# macOS and Windows metadata
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+
+# Local editor settings
+.vscode/
+.idea/
+*.swp
+
+# Dependencies and generated output
+node_modules/
+dist/
+coverage/
+*.log
+
+# Local environment settings
+.env
+.env.*
+!.env.example
