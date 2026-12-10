@@ -2,7 +2,7 @@
 import { thumbnails, full } from './artwork.mjs';
 import {createGlobeSpin} from './globe-spin.mjs';
 
-export const VERSION = '1.1.13';
+export const VERSION = '1.1.16';
 
 export function isChatPage(href) {
   try {
@@ -392,7 +392,7 @@ function installModelSelector(version, config, artwork) {
   let prices = config.prices, windows = config.windows, currentEfforts = [];
   const spin = createGlobeSpin(nav,listen);
   const orbit=createModelOrbit(panel,nav,list,listen,switchFamily,()=>close());
-  let signature = '', pending = null, openedIn = null, lastModel = null;
+  let signature = '', listSignature = '', drawnModel = null, pending = null, openedIn = null, lastModel = null;
   const activeRoot = () => document.querySelector('[data-app-shell-active-page="true"]') || document;
   function sessionKey() {
     const root = activeRoot();
@@ -464,14 +464,37 @@ function installModelSelector(version, config, artwork) {
     const choices = p.modelOptions ?? p.models.map(model => ({model}));
     return choices.filter(({model:m}) => m?.model && !m.hidden && (!hidden.has(m.model) || m.model === p.model));
   }
-  function current(p) { return p.models.find(m => m.model === p.model) || {model:p.model}; }
-  function efforts(model) { return (model?.supportedReasoningEfforts || []).map(e => e.reasoningEffort).filter(Boolean); }
+  // Cache the immutable catalog arrays, never native callbacks or account restrictions.
+  const effortLists=new WeakMap(), tierLists=new WeakMap(), empty=[];
+  let catalog=null, byID=new Map();
+  function efforts(model) {
+    const source=model?.supportedReasoningEfforts;
+    if (!Array.isArray(source)) return empty;
+    if (!effortLists.has(source)) effortLists.set(source,source.map(e=>e.reasoningEffort).filter(Boolean));
+    return effortLists.get(source);
+  }
+  const tierID=v=>v==null ? null : v==='fast' ? 'priority' : v;
+  function tierList(model) {
+    const source=model.serviceTiers;
+    if (!Array.isArray(source)) return null;
+    if (!tierLists.has(source)) {
+      const options=[{value:null},...source.filter(t=>t?.id).map(t=>({value:t.id,tier:t}))];
+      tierLists.set(source,{options,ids:new Set(options.map(t=>tierID(t.value)))});
+    }
+    return tierLists.get(source);
+  }
+  function current(p) {
+    if (catalog!==p.models) {
+      catalog=p.models;byID=new Map();
+      for (const m of catalog) {byID.set(m.model,m);efforts(m);tierList(m);}
+    }
+    return byID.get(p.model) || {model:p.model};
+  }
   function speeds(p) {
     if (typeof p.onSelectServiceTier !== 'function' || p.serviceTierOptionsLoading) return [];
-    const declared = current(p).serviceTiers;
-    const supported = Array.isArray(declared) ? new Set(declared.map(t => t.id === 'fast' ? 'priority' : t.id)) : null;
+    const supported=tierList(current(p))?.ids;
     return (p.serviceTierOptions || []).filter(t => !t.disabled && !t.disabledReason &&
-      (t.value == null || !supported || supported.has(t.value === 'fast' ? 'priority' : t.value)));
+      (t.value == null || !supported || supported.has(tierID(t.value))));
   }
   const speedName = t => ({priority:'快速', fast:'快速', ultrafast:'极速'})[t.value] || (t.value == null ? '标准' : t.tier?.name || t.label?.defaultMessage || t.value);
   // Codex's composer uses a filled bolt for Fast and the double bolt for Ultrafast.
@@ -497,8 +520,6 @@ function installModelSelector(version, config, artwork) {
     }
     if (speedIcon.parentNode!==anchor) anchor.prepend(speedIcon);
   }
-  const speedRank = t => t.value === 'ultrafast' ? Infinity :
-    Number(t.speedMultiplier) || (['fast','priority'].includes(t.value) ? 2 : t.value == null ? 0 : 1);
   function blocked(p) { return p.disabled || p.daybreak?.isSaving || p.daybreak?.disabled || p.menuFooter != null; }
   const priceLabels = new WeakMap();
   const currencyNumber = new Intl.NumberFormat('en-US',{maximumFractionDigits:12});
@@ -538,11 +559,50 @@ function installModelSelector(version, config, artwork) {
     }
     panel.dataset.hd='true';spin.setArtwork(images);
   }
+  function displayModel(p, choices) {
+    if (pending && !pending.sawTarget && pending.from===p.model && pending.id!==p.model) {
+      const target=pending.nextFamily ? latestInFamily(choices,pending.nextFamily) :
+        choices.find(o=>o.model.model===pending.id)?.model;
+      if (target) return target;
+    }
+    return current(p);
+  }
+  // Catalog tiers are a display preview. Only speeds(p) can authorize a tier write.
+  function previewSpeeds(p,model) {
+    return model.model!==p.model || Boolean(p.serviceTierOptionsLoading && (pending?.id===p.model || typeof p.onSelectServiceTier==='function'));
+  }
+  function controlOperation(p,model) {
+    return pending?.id===model.model && !pending.nextFamily &&
+      (p.model===pending.id || (!pending.sawTarget && p.model===pending.from)) ? pending : null;
+  }
+  function syncButtons(parent,key,options,selected,locked) {
+    for (const [i,[value,label]] of options.entries()) {
+      let b=parent.children[i];
+      if (b?.dataset[key]!==value) {
+        const next=Array.from(parent.children).find(el=>el.dataset[key]===value) || button(key,value,label,false,locked);
+        parent.insertBefore(next,b || null);b=next;
+      }
+      if (b.textContent!==label) b.textContent=label;
+      const pressed=String(value===selected);
+      if (b.getAttribute('aria-pressed')!==pressed) b.setAttribute('aria-pressed',pressed);
+      if (b.disabled!==locked) b.disabled=locked;
+    }
+    while (parent.children.length>options.length) parent.lastElementChild.remove();
+  }
   function draw(p, choices) {
-    const model = current(p), levels = efforts(model), tiers = speeds(p);
+    const model=displayModel(p,choices), levels=efforts(model);
+    const op=controlOperation(p,model), previewTiers=previewSpeeds(p,model);
+    const tiers=previewTiers ? tierList(model)?.options || empty : speeds(p);
+    const actualTier=p.selectedServiceTier ?? null;
+    const manual=op?.manualTier===undefined ? null : tiers.find(t=>tierID(t.value)===op.manualTier);
+    const selectedTier=manual || tiers.find(t=>tierID(t.value)===tierID(actualTier));
+    const tier=selectedTier ? selectedTier.value ?? '' : undefined;
+    const tierBusy=previewTiers || Boolean(manual && tierID(manual.value)!==tierID(actualTier));
+    const effort=levels.includes(op?.effort) ? op.effort : levels.includes(p.reasoningEffort) ? p.reasoningEffort : model.defaultReasoningEffort;
     const switching = !!pending && pending.id !== p.model;
     const modelLocked = Boolean(blocked(p) || p.modelOptionsDisabled);
-    const effortLocked = Boolean(blocked(p) || p.reasoningEffortDisabled);
+    const effortLocked = Boolean(blocked(p) || p.reasoningEffortDisabled || (switching && !op));
+    const tierLocked = Boolean(blocked(p) || (switching && !op));
     const rows = choices.map(o => {
       const m=o.model, id=m.model;
       return {id, name:m.displayName || id, family:familyOfModel(m), disabled:o.disabledReason != null || modelLocked,
@@ -553,13 +613,12 @@ function installModelSelector(version, config, artwork) {
       const active=familyOfModel(model);
       modelFamily=present.has(active) ? active : rows[0]?.family || active;
     }
-    const key = JSON.stringify([rows,modelFamily,p.model,p.reasoningEffort,p.selectedServiceTier,levels,
-      tiers.map(t=>[t.value,speedName(t)]),effortLocked,Boolean(blocked(p)),switching]);
+    const key = JSON.stringify([rows,modelFamily,model.model,effort,tier,tierBusy,previewTiers,levels,
+      tiers.map(t=>[t.value,speedName(t)]),effortLocked,tierLocked,Boolean(blocked(p)),switching]);
     if (signature === key) return;
-    signature = key;
+    signature = key;drawnModel=model.model;
     const focus = panel.contains(document.activeElement) ? document.activeElement : null;
     const focusKey = focus?.dataset ? Object.entries(focus.dataset)[0] : null;
-    const scroll = list.scrollTop;
     const moving=panel.dataset.family!==modelFamily;
     if(moving)panel.dataset.family=modelFamily;
     const visible=[];
@@ -572,32 +631,45 @@ function installModelSelector(version, config, artwork) {
     }
     orbit.layoutFamilies(visible,modelFamily);
     if(moving)spin.orbitChanged();
-    list.replaceChildren(...rows.filter(m => m.family === modelFamily).map(m => {
-      const selected=m.id===p.model;
-      const b=button('modelId',m.id,null,selected,m.disabled || switching);
-      const text=tag('span'), price=tag('span','galaxy-ms-price',m.price);
-      price.title='美元 / 百万 Token（输入、缓存输入、输出基础价）';
-      text.append(tag('span','galaxy-ms-name',m.name),price);
-      const check=tag('span','galaxy-ms-check',selected ? '✓' : '');
-      check.setAttribute('aria-hidden','true'); b.append(check,text);
-      if (m.window > 0) {
-        const ctx=tag('span','galaxy-ms-window',m.window>=1000 ? Number((m.window/1000).toFixed(1))+'K' : m.window);
-        ctx.append(tag('small','',' 上下文'));
-        ctx.title='上下文窗口 · '+m.window.toLocaleString()+' tokens'; b.append(ctx);
+    const visibleRows=rows.filter(m=>m.family===modelFamily), rowKey=JSON.stringify(visibleRows);
+    if (rowKey!==listSignature) {
+      listSignature=rowKey;
+      const scroll=list.scrollTop;
+      list.replaceChildren(...visibleRows.map(m => {
+        const b=button('modelId',m.id,null,false,m.disabled);
+        const text=tag('span'), price=tag('span','galaxy-ms-price',m.price);
+        price.title='美元 / 百万 Token（输入、缓存输入、输出基础价）';
+        text.append(tag('span','galaxy-ms-name',m.name),price);
+        const check=tag('span','galaxy-ms-check','');
+        check.setAttribute('aria-hidden','true'); b.append(check,text);
+        if (m.window > 0) {
+          const ctx=tag('span','galaxy-ms-window',m.window>=1000 ? Number((m.window/1000).toFixed(1))+'K' : m.window);
+          ctx.append(tag('small','',' 上下文'));
+          ctx.title='上下文窗口 · '+m.window.toLocaleString()+' tokens'; b.append(ctx);
+        }
+        return b;
+      }));
+      list.scrollTop=scroll;orbit.queueLinks();
+    }
+    for (const [i,m] of visibleRows.entries()) {
+      const b=list.children[i], selected=m.id===model.model, locked=m.disabled || switching;
+      if (b.getAttribute('aria-pressed')!==String(selected)) {
+        b.setAttribute('aria-pressed',String(selected));b.firstElementChild.textContent=selected ? '✓' : '';
       }
-      return b;
-    }));
-    list.scrollTop = scroll;
+      if (b.disabled!==locked) b.disabled=locked;
+    }
     speedRow.hidden = !tiers.length;
-    segments.replaceChildren(...tiers.map(t => button('tier',t.value ?? '',speedName(t),t.value===(p.selectedServiceTier ?? null),blocked(p) || switching)));
+    speedRow.setAttribute('aria-busy',String(tierBusy));
+    speedRow.title=tierBusy ? '正在与 Codex 同步速度档位' : '';
+    syncButtons(segments,'tier',tiers.map(t=>[t.value ?? '',speedName(t)]),tier,tierLocked);
     currentEfforts=levels;
     range.closest('.galaxy-ms-effort').hidden=!levels.length;
     range.max=String(Math.max(0,levels.length-1));
-    range.value=String(Math.max(0,levels.indexOf(p.reasoningEffort ?? model.defaultReasoningEffort)));
+    range.value=String(Math.max(0,levels.indexOf(effort)));
     paintRange();
-    range.disabled=effortLocked || switching || levels.length<2;
+    range.disabled=effortLocked || levels.length<2;
     range.style.setProperty('--galaxy-ms-step-width',100/Math.max(1,levels.length)+'%');
-    ticks.replaceChildren(...levels.map(e=>button('effort',e,effortNames[e] || e,e===levels[range.value],effortLocked || switching)));
+    syncButtons(ticks,'effort',levels.map(e=>[e,effortNames[e] || e]),levels[range.value],effortLocked);
     if (focus && !focus.isConnected && focusKey) {
       [...panel.querySelectorAll('button')].find(b=>b.dataset[focusKey[0]]===focusKey[1] && !b.disabled)?.focus({preventScroll:true});
     }
@@ -609,7 +681,7 @@ function installModelSelector(version, config, artwork) {
     const choices=models(p), target=latestInFamily(choices,family);
     // Preview immediately. Serialize native writes and retain only the last user intent.
     if(pending && pending.id!==p.model) {
-      pending.nextFamily=target && !p.modelOptionsDisabled ? family : null;
+      pending.nextFamily=target && target.model!==pending.id && !p.modelOptionsDisabled ? family : null;
       pending.preview=family;
     } else {
       if(pending){pending.nextFamily=null;pending.preview=null;}
@@ -623,25 +695,25 @@ function installModelSelector(version, config, artwork) {
     for (const timer of pending.timers) clearTimeout(timer);
     pending=null;
   }
-  function requestFastest(p, id) {
+  function beginSelection(p, id) {
     clearPending();
-    const op={id, from:p.model, page:activeRoot(), session:sessionKey(), sawTarget:false,
-      sent:undefined, lastWrite:-Infinity, writes:0, timers:[]};
+    const op={id, from:p.model, page:activeRoot(), session:sessionKey(), sawTarget:false, timers:[]};
     pending=op;
-    // Codex commits model and speed in separate updates. A tier write (or
-    // an initially matching tier) can still be superseded by model restore.
+    // Some native prop commits have no DOM mutation. Stop these bounded
+    // checks as soon as the target and any queued manual edits are resolved.
     for (const delay of [120,450,1200,3000,6000]) {
       op.timers.push(setTimeout(()=>{
         if (pending!==op) return;
-        refresh(true);
+        refresh();
         if (delay===6000 && pending===op) {
           if (!op.sawTarget) modelFamily=null;
           clearPending();schedule();
         }
       },delay));
     }
+    return op;
   }
-  function applyFastest(p, verify) {
+  function finishSelection(p) {
     const op=pending;
     if (!op) return;
     if (p.model!==op.id) {
@@ -657,15 +729,31 @@ function installModelSelector(version, config, artwork) {
         return;
       }
     }
-    const choices=speeds(p);
-    if (!choices.length) return;
-    const best=choices.reduce((a,b)=>speedRank(b)>speedRank(a)?b:a);
-    if (best.value===(p.selectedServiceTier ?? null)) { op.sent=undefined; return; }
-    const now=performance.now();
-    if (op.writes>=5 || now-op.lastWrite<160 || (op.sent===best.value && !verify)) return;
-    op.sent=best.value; op.lastWrite=now; op.writes++;
-    p.onSelectServiceTier(best.value);
-    schedule();
+    // A speed callback has no model argument. Deliver local choices only once
+    // this session's native props belong to the requested model.
+    if (p.reasoningEffort===op.effortSent) op.effortSent=undefined;
+    if (op.effort!==undefined && op.effortSent===undefined) {
+      if (op.effort===p.reasoningEffort || p.reasoningEffortDisabled || !efforts(current(p)).includes(op.effort)) {
+        op.effort=undefined;
+      } else {
+        op.effortSent=op.effort;
+        if (!select(p,op.id,op.effort)) op.effort=op.effortSent=undefined;
+        return;
+      }
+    }
+    if (p.serviceTierOptionsLoading) return;
+    // Model changes never set speed. Submit a queued tier click at most once,
+    // using the target model's current options, then yield to the native state.
+    const requested=op.manualTier;
+    op.manualTier=undefined;
+    if (op.effort===undefined) clearPending();
+    if (requested!==undefined) {
+      const choice=speeds(p).find(t=>tierID(t.value)===requested);
+      if (choice && requested!==tierID(p.selectedServiceTier)) {
+        p.onSelectServiceTier(choice.value);
+        schedule();
+      }
+    }
   }
   function close(restoreFocus=false) {
     if (pending) {pending.nextFamily=null;pending.preview=null;}
@@ -686,7 +774,7 @@ function installModelSelector(version, config, artwork) {
     }
     managedLabel=undefined;
   }
-  function refresh(verifySpeed=false) {
+  function refresh() {
     if (state.disposed) return;
     const root=activeRoot();
     if (pending && (pending.page!==root || pending.session!==sessionKey())) clearPending();
@@ -694,7 +782,7 @@ function installModelSelector(version, config, artwork) {
     if (node!==anchor) {
       close(); undecorate(); nativeChanges.disconnect(); anchor=node; lastModel=null;
       if (node) nativeChanges.observe(node,{childList:true,subtree:true,characterData:true,attributes:true,
-        attributeFilter:['data-selected-reasoning-effort','data-model-selection-label','disabled','aria-disabled','data-state']});
+        attributeFilter:['data-selected-reasoning-effort','data-model-selection-label','disabled','aria-disabled','data-state','d']});
     }
     if (!anchor) return;
     if (openedIn && openedIn!==sessionKey()) close();
@@ -717,7 +805,7 @@ function installModelSelector(version, config, artwork) {
       lastModel=p.model;
       modelFamily=(pending?.id===p.model && pending.preview) || info.family;
     }
-    applyFastest(p,verifySpeed);
+    finishSelection(p);
     if (panel.isConnected) { draw(p,models(p)); orbit.place(); }
   }
   function schedule() {
@@ -748,23 +836,44 @@ function installModelSelector(version, config, artwork) {
     if (!option || option.disabledReason!=null) return;
     const changed=id!==p.model, levels=efforts(option.model);
     if (requestedEffort==null ? p.modelOptionsDisabled : p.reasoningEffortDisabled) return;
-    if (!changed && requestedEffort==null) {
-      requestFastest(p,id);
-      refresh();
-      return;
-    }
+    if (!changed && requestedEffort==null) return;
     const effort=requestedEffort ?? (levels.includes(p.reasoningEffort) ? p.reasoningEffort : option.model.defaultReasoningEffort);
     if ((effort!=null && levels.length && !levels.includes(effort)) || (!changed && p.reasoningEffort===effort)) return;
     if (p.onBeforeSelectModel?.(id)===false) { close();return; }
-    if (changed) requestFastest(p,id);
+    if (changed) beginSelection(p,id);
     try {
       p.onSelectModel(id,effort);
       if (changed) p.onSelectModelOption?.();
     } catch (err) { clearPending();throw err; }
+    schedule();return true;
+  }
+  function chooseControl(p,kind,value) {
+    if (!p || blocked(p)) return;
+    const choices=models(p), model=displayModel(p,choices);
+    let op=controlOperation(p,model);
+    if (drawnModel!==model.model || pending?.nextFamily || (pending && pending.id!==p.model && !op)) return;
+    if (kind==='effort') {
+      if (p.reasoningEffortDisabled || !efforts(model).includes(value)) return;
+      if (!op) {select(p,p.model,value);return;}
+      op.effort=value;
+    } else {
+      const options=previewSpeeds(p,model) ? tierList(model)?.options || empty : speeds(p);
+      const choice=options.find(t=>(t.value ?? '')===value);
+      if (!choice) return;
+      if (!op && p.serviceTierOptionsLoading) op=beginSelection(p,model.model);
+      if (!op) {
+        if (tierID(choice.value)!==tierID(p.selectedServiceTier)) p.onSelectServiceTier(choice.value);
+        schedule();return;
+      }
+      op.manualTier=tierID(choice.value);
+    }
+    draw(p,choices);
+    if (p.model===op.id) finishSelection(p);
     schedule();
   }
   function validProps() {
     if (!anchor?.isConnected || !activeRoot().contains(anchor) || openedIn!==sessionKey()) {close();clearPending();return null;}
+    if (pending && (pending.page!==activeRoot() || pending.session!==openedIn)) clearPending();
     const p=nativeProps(anchor);
     if (!p || p.open || p.disabled) {close();return null;}
     return p;
@@ -779,17 +888,17 @@ function installModelSelector(version, config, artwork) {
     if (b.matches('.galaxy-ms-close')) { close(true);return; }
     if (b.dataset.family) {switchFamily(b.dataset.family);return;}
     const p=validProps(); if(!p)return;
-    if (b.dataset.modelId) select(p,b.dataset.modelId);
-    else if (b.hasAttribute('data-tier') && !blocked(p) && (!pending || pending.id===p.model)) {
-      const option=speeds(p).find(t=>(t.value ?? '')===b.dataset.tier);
-      if (option) {
-        clearPending();
-        if (option.value!==(p.selectedServiceTier ?? null)) p.onSelectServiceTier(option.value);
-        schedule();
+    if (b.dataset.modelId) {
+      select(p,b.dataset.modelId);
+      if (panel.isConnected) {
+        const next=nativeProps(anchor) || p;
+        draw(next,models(next));
       }
-    } else if (b.dataset.effort) select(p,p.model,b.dataset.effort);
+    }
+    else if (b.hasAttribute('data-tier')) chooseControl(p,'tier',b.dataset.tier);
+    else if (b.dataset.effort) chooseControl(p,'effort',b.dataset.effort);
   });
-  listen(range,'change',()=>{const p=validProps();if(p && currentEfforts[range.value])select(p,p.model,currentEfforts[range.value]);});
+  listen(range,'change',()=>chooseControl(validProps(),'effort',currentEfforts[range.value]));
   function paintRange() {
     const total=Math.max(1,currentEfforts.length-1);
     range.style.setProperty('--galaxy-ms-fill',100 * Number(range.value)/total+'%');
