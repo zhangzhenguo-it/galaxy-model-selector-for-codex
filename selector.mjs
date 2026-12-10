@@ -2,7 +2,7 @@
 import { thumbnails, full } from './artwork.mjs';
 import {createGlobeSpin} from './globe-spin.mjs';
 
-export const VERSION = '1.1.17';
+export const VERSION = '1.1.19';
 
 export function isChatPage(href) {
   try {
@@ -218,9 +218,10 @@ function createModelOrbit(panel, nav, list, listen, switchFamily, dismiss) {
   gradient('galaxy-ms-spectral',[[0,'var(--galaxy-track)',1],[.13,'var(--galaxy-rail-near)',.95],[.42,'#a16ae8',1],[.6,'#7497f0',.95],[.83,'#af9ef8',.65],[1,'#d7a6f6',.44]]);
   gradient('galaxy-ms-sunlight',[[0,'#fff',1],[.18,'#fffaf6',1],[.4,'#fffaf6',0]]);
   gradient('galaxy-ms-return',[[0,'#9778d9',0],[.45,'#9d83da',.10],[.78,'#a593ed',.47],[1,'#cba4f5',.82]]);
-  const curve='M 190 414 C -16 457, -63 367, 116 314 C 320 254, 689 194, 884 178 C 1047 164, 988 81, 799 101 C 616 119, 384 194, 301 244';
+  const landing=[190,414], railHandle=[-31,453], fork=[270,409.2];
+  const curve='M '+landing.join(' ')+' C -16 457, -63 367, 116 314 C 320 254, 689 194, 884 178 C 1047 164, 988 81, 799 101 C 616 119, 384 194, 301 244';
   // The lit side of the orbit runs through the landing markers. The return side fades into the transcript.
-  const rail='M 190 414 C -31 453, -53 367, 129 321 C 230 297, 318 288, 400 276 S 510 238, 560 228 S 681 197, 720 192 S 849 181, 884 178';
+  const rail='M '+landing.join(' ')+' C '+railHandle.join(' ')+', -53 367, 129 321 C 230 297, 318 288, 400 276 S 510 238, 560 228 S 681 197, 720 192 S 849 181, 884 178';
   function stroke(d,attrs,parent=sky) {
     return svg('path',{d,fill:'none','vector-effect':'non-scaling-stroke','stroke-linecap':'round',...attrs},parent);
   }
@@ -252,7 +253,7 @@ function createModelOrbit(panel, nav, list, listen, switchFamily, dismiss) {
     });
     const lead=Math.max(0,buttons.findIndex(b=>b.dataset.family===family));
     buttons.forEach((b,i)=>{
-      const slot=(i-lead+count)%count,[x,y]=slot?stops[slot-1]:[190,414];
+      const slot=(i-lead+count)%count,[x,y]=slot?stops[slot-1]:landing;
       b.dataset.slot=String(slot);
       b.style.setProperty('--x',(x/10)+'%');b.style.setProperty('--y',(y/6)+'%');
     });
@@ -265,19 +266,30 @@ function createModelOrbit(panel, nav, list, listen, switchFamily, dismiss) {
   stroke(curve,{stroke:'url(#galaxy-ms-return)','stroke-width':.6,opacity:.32});
   // Separate pixel-coordinate viewport so model connectors always land on their real rows, including after scrolling.
   const links=svg('svg',{class:'galaxy-ms-links','aria-hidden':'true'},stage);
-  const wires=Array.from({length:8},()=>{const g=svg('g',{visibility:'hidden'},links);
-    const halo=stroke('',{class:'galaxy-ms-wire-halo'},g),line=stroke('',{class:'galaxy-ms-wire'},g);
-    const pin=svg('circle',{r:3,class:'galaxy-ms-pin'},g);
-    return {g,halo,line,pin};
-  });
+  // Extend the lit rail on its exit tangent, then turn horizontal at the
+  // branch point. Use the same anchors for the fine strands and the model links.
+  function stem(dy,sx=1,sy=1) {
+    const [x,y]=landing,[fx,fy]=fork,dx=(fx-x)/3;
+    const slope=(y-railHandle[1])/(x-railHandle[0]);
+    return 'M '+x*sx+' '+(y+dy)*sy+' C '+(x+dx)*sx+' '+(y+dy+dx*slope)*sy+
+      ', '+(fx-dx)*sx+' '+fy*sy+', '+fx*sx+' '+fy*sy;
+  }
+  const fringe=svg('svg',{width:'100%',height:'100%',viewBox:'0 0 1000 600',preserveAspectRatio:'none',visibility:'hidden'},links);
+  const fade=svg('linearGradient',{id:'galaxy-ms-strand-fade',gradientUnits:'userSpaceOnUse',x1:landing[0],x2:fork[0],y1:0,y2:0},svg('defs',{},fringe));
+  for(const [offset,alpha] of [[0,1],[.65,.5],[1,0]]) svg('stop',{offset,'stop-color':'var(--galaxy-track)','stop-opacity':alpha},fade);
+  for(const [dy,w,opacity] of [[-7,.8,.48],[-4,1.2,.65],[1,.8,1],[5,1,.64],[10,.8,.43]])
+    stroke(stem(dy),{stroke:'url(#galaxy-ms-strand-fade)','stroke-width':w,opacity},fringe);
+  // A single path per layer keeps the common stem equally bright for one or eight rows.
+  const halo=stroke('',{class:'galaxy-ms-wire-halo'},links),line=stroke('',{class:'galaxy-ms-wire'},links);
+  const pins=Array.from({length:8},()=>svg('circle',{r:3,class:'galaxy-ms-pin',visibility:'hidden'},links));
   let frame=0,lastBounds='',drag=null,suppressClick=false,pane=null,composer=null,header=null,trigger=null;
   const resize=new ResizeObserver(()=>place());
   function paintLinks(){
     frame=0;
     if(!stage.isConnected)return;
     const s=stage.getBoundingClientRect(),box=list.getBoundingClientRect();
-    const x=s.width*.27,y=s.height*.682;
-    let used=0;
+    const sx=s.width/1000,sy=s.height/600,x=fork[0]*sx,y=fork[1]*sy;
+    let used=0,d='';
     if(panel.dataset.compact!=='true'){
       // Fixed maximum work even if a provider exposes hundreds of variants.
       let first=0,end=list.children.length;
@@ -285,18 +297,23 @@ function createModelOrbit(panel, nav, list, listen, switchFamily, dismiss) {
         const mid=(first+end)>>>1,row=list.children[mid];
         if(row.offsetTop+row.offsetHeight<=list.scrollTop)first=mid+1;else end=mid;
       }
-      for(let i=first;i<list.children.length && used<wires.length;i++){
+      for(let i=first;i<list.children.length && used<pins.length;i++){
         const row=list.children[i].getBoundingClientRect();
         if(row.top>=box.bottom)break;
         const cy=row.top+row.height/2;
         if(cy<box.top || cy>box.bottom)continue;
-        const w=wires[used++],ex=box.left-s.left-4,ey=cy-s.top,h=ex-x;
-        const d='M '+x+' '+y+' H '+(x+h*.14)+' C '+(x+h*.58)+' '+y+', '+(x+h*.45)+' '+ey+', '+(ex-h*.12)+' '+ey+' H '+ex;
-        if(w.line.getAttribute('d')!==d){w.line.setAttribute('d',d);w.halo.setAttribute('d',d);w.pin.setAttribute('cx',ex);w.pin.setAttribute('cy',ey);}
-        if(w.g.getAttribute('visibility')!=='visible')w.g.setAttribute('visibility','visible');
+        const pin=pins[used],ex=box.left-s.left-4,ey=cy-s.top,h=ex-x;
+        d+=(used++===0 ? stem(0,sx,sy) : ' M '+x+' '+y)+
+          ' C '+(x+h*.44)+' '+y+', '+(x+h*.5)+' '+ey+', '+(ex-h*.12)+' '+ey+' H '+ex;
+        if(pin.getAttribute('cx')!==String(ex))pin.setAttribute('cx',ex);
+        if(pin.getAttribute('cy')!==String(ey))pin.setAttribute('cy',ey);
+        if(pin.getAttribute('visibility')!=='visible')pin.setAttribute('visibility','visible');
       }
     }
-    for(;used<wires.length;used++)if(wires[used].g.getAttribute('visibility')!=='hidden')wires[used].g.setAttribute('visibility','hidden');
+    if(line.getAttribute('d')!==d){line.setAttribute('d',d);halo.setAttribute('d',d);}
+    const visibility=used?'visible':'hidden';
+    if(fringe.getAttribute('visibility')!==visibility)fringe.setAttribute('visibility',visibility);
+    for(;used<pins.length;used++)if(pins[used].getAttribute('visibility')!=='hidden')pins[used].setAttribute('visibility','hidden');
   }
   function queueLinks(){if(!frame && panel.isConnected)frame=requestAnimationFrame(paintLinks);}
   function place(){
