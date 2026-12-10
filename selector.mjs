@@ -1,7 +1,8 @@
 // Galaxy Model Selector · 页面端。无第三方依赖。
 import { thumbnails, full } from './artwork.mjs';
+import {createGlobeSpin} from './globe-spin.mjs';
 
-export const VERSION = '1.1.6';
+export const VERSION = '1.1.13';
 
 export function isChatPage(href) {
   try {
@@ -12,7 +13,7 @@ export function isChatPage(href) {
   } catch { return false; }
 }
 
-export function makePageScript(prices, windows) {
+export function makePageScript(prices, windows, maps = {}) {
   const config = JSON.stringify({prices, windows, css:CSS.replace('__THUMBS__',thumbnails)});
   return `(async () => {
     const eligible = () => window === window.top && (${isChatPage})(location.href);
@@ -20,8 +21,9 @@ export function makePageScript(prices, windows) {
     if (document.readyState === 'loading')
       await new Promise(resolve => document.addEventListener('DOMContentLoaded',resolve,{once:true}));
     if (!eligible() || !document.body) return false;
+    ${createGlobeSpin}
     ${createModelOrbit}
-    (${installModelSelector})(${JSON.stringify(VERSION)}, ${config}, ${JSON.stringify(full)});
+    (${installModelSelector})(${JSON.stringify(VERSION)}, ${config}, ${JSON.stringify({...full,...maps})});
     return window.__galaxyModelSelector?.version === ${JSON.stringify(VERSION)} && !window.__galaxyModelSelector.disposed;
   })()`;
 }
@@ -35,10 +37,10 @@ const CSS = String.raw`:root {
   --galaxy-ms-ink:#f8f4ff; --galaxy-ms-muted:#d2c9dc;
   --galaxy-ms-surface:25 24 32; --galaxy-ms-haze:73 50 112; --galaxy-ms-line:#61586f;
 }
-[data-galaxy-ms-family=Sol],[data-celestial=Sol]{--galaxy-ms-pos:0%;--galaxy-orb:var(--galaxy-orbit-sol)}
-[data-galaxy-ms-family=Astra],[data-celestial=Astra]{--galaxy-ms-pos:25%;--galaxy-orb:var(--galaxy-orbit-astra)}
-[data-galaxy-ms-family=Terra],[data-celestial=Terra]{--galaxy-ms-pos:50%;--galaxy-orb:var(--galaxy-orbit-terra)}
-[data-galaxy-ms-family=Luna],[data-celestial=Luna]{--galaxy-ms-pos:75%;--galaxy-orb:var(--galaxy-orbit-luna)}
+[data-galaxy-ms-family=Sol],[data-celestial=Sol]{--galaxy-ms-pos:0%}
+[data-galaxy-ms-family=Astra],[data-celestial=Astra]{--galaxy-ms-pos:25%}
+[data-galaxy-ms-family=Terra],[data-celestial=Terra]{--galaxy-ms-pos:50%}
+[data-galaxy-ms-family=Luna],[data-celestial=Luna]{--galaxy-ms-pos:75%}
 button[data-galaxy-ms-label] > :not([data-galaxy-ms-speed-icon]){display:none!important}
 button[data-galaxy-ms-label]{display:inline-flex;gap:4px;align-items:center;max-width:100%}
 button[data-galaxy-ms-label]:focus-visible{box-shadow:none}
@@ -110,10 +112,20 @@ button[data-galaxy-ms-label]::after{content:attr(data-galaxy-ms-label);color:var
 #galaxy-model-selector [data-slot="0"]::before{content:"";position:absolute;left:8%;right:8%;bottom:4%;height:12%;border-radius:50%;border:1px solid var(--galaxy-track);box-shadow:0 0 9px rgb(var(--galaxy-halo)/.4),inset 0 0 8px rgb(var(--galaxy-halo)/.24);transform:rotate(-3deg)}
 #galaxy-model-selector[data-family=Sol] [data-slot="0"]::before{border-color:#fffaf6;box-shadow:0 0 0 1px #ff926c,0 0 5px #ff8d67,inset 0 0 4px #ff9e7d}
 #galaxy-model-selector [data-celestial]{display:block;position:absolute;inset:0;transition:transform .18s ease-out;pointer-events:none}
-#galaxy-model-selector[data-hd=true] [data-celestial]{background:var(--galaxy-orb) center/contain no-repeat}
+#galaxy-model-selector[data-hd=true] [data-celestial]{background-position:center;background-size:contain;background-repeat:no-repeat}
 #galaxy-model-selector [data-slot="0"]{background:radial-gradient(ellipse closest-side,rgb(var(--galaxy-halo)/.27) 44%,rgb(var(--galaxy-halo)/.16) 72%,transparent 102%)}
-#galaxy-model-selector[data-hd=true] [data-celestial="其他"]{background:var(--galaxy-orbit-astra) 10% 79% / 38% auto no-repeat,var(--galaxy-orbit-astra) 64% 15% / 48% auto no-repeat,var(--galaxy-orbit-astra) 100% 79% / 31% auto no-repeat}
+#galaxy-model-selector[data-hd=true] [data-celestial="其他"]{background-position:10% 79%,64% 15%,100% 79%;background-size:38% auto,48% auto,31% auto}
 #galaxy-model-selector nav button:enabled:hover [data-celestial]{transform:translateY(-3%) scale(1.06)}
+@media (any-hover:hover) and (prefers-reduced-motion:no-preference){
+  #galaxy-model-selector nav button:enabled:hover [data-celestial=Astra]::after{
+    content:"";position:absolute;inset:0;pointer-events:none;background:inherit;
+    filter:brightness(1.35) drop-shadow(0 0 3px #bb92ff);animation:galaxy-astra-twinkle 2.8s ease-in-out infinite
+  }
+}
+@keyframes galaxy-astra-twinkle{
+  0%,100%{opacity:0} 32%{opacity:.9} 58%{opacity:.13} 74%{opacity:.52}
+}
+#galaxy-model-selector [data-globe-surface]{display:block;width:100%;height:100%;object-fit:contain;object-position:center;pointer-events:none;opacity:1}
 #galaxy-model-selector .galaxy-ms-caption{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:clamp(13px,1.4cqw,21px);font-weight:620;
   text-shadow:0 1px 5px rgb(var(--galaxy-ms-surface)),0 0 12px rgb(var(--galaxy-ms-surface));white-space:nowrap}
 #galaxy-model-selector [data-slot="0"] [data-celestial]{inset:5% -5% -5%}
@@ -378,7 +390,7 @@ function installModelSelector(version, config, artwork) {
     node.addEventListener(type, callback, {capture, signal:lifetime.signal});
   let anchor = null, modelFamily = null, savedLabel, savedExpanded, managedLabel, frame = 0;
   let prices = config.prices, windows = config.windows, currentEfforts = [];
-  const artStyle=document.createElement('style');
+  const spin = createGlobeSpin(nav,listen);
   const orbit=createModelOrbit(panel,nav,list,listen,switchFamily,()=>close());
   let signature = '', pending = null, openedIn = null, lastModel = null;
   const activeRoot = () => document.querySelector('[data-app-shell-active-page="true"]') || document;
@@ -488,12 +500,16 @@ function installModelSelector(version, config, artwork) {
   const speedRank = t => t.value === 'ultrafast' ? Infinity :
     Number(t.speedMultiplier) || (['fast','priority'].includes(t.value) ? 2 : t.value == null ? 0 : 1);
   function blocked(p) { return p.disabled || p.daybreak?.isSaving || p.daybreak?.disabled || p.menuFooter != null; }
+  const priceLabels = new WeakMap();
+  const currencyNumber = new Intl.NumberFormat('en-US',{maximumFractionDigits:12});
   function priceInfo(id) {
     const price = prices.find(row=>row.modelName.toLowerCase()===id.toLowerCase()) || prices.find(row=>row.modelName==='*');
     if (!price) return '未配置定价';
-    const amount = n => '$' + Number(n).toLocaleString('en-US',{maximumFractionDigits:12});
-    return (price.modelName === '*' ? '默认 · ' : '') + '输入 ' + amount(price.inputPerMillion) + ' · 缓存 ' +
+    if (priceLabels.has(price)) return priceLabels.get(price);
+    const amount = n => '$' + currencyNumber.format(n);
+    const label = (price.modelName === '*' ? '默认 · ' : '') + '输入 ' + amount(price.inputPerMillion) + ' · 缓存 ' +
       amount(price.cachedInputPerMillion) + ' · 输出 ' + amount(price.outputPerMillion) + ' / 1M';
+    priceLabels.set(price,label);return label;
   }
   function tag(name, cls, value) {
     const el = document.createElement(name);
@@ -511,6 +527,16 @@ function installModelSelector(version, config, artwork) {
     const icon = tag('i'); icon.dataset.celestial=family; icon.setAttribute('aria-hidden','true');
     const caption=tag('span','galaxy-ms-caption',family);
     b.append(icon,caption); nav.append(b);
+  }
+  function applyArtwork(images) {
+    // Parse the HD URLs once on the five persistent icons. Family color changes
+    // then inherit only small values instead of resolving megabytes of CSS tokens.
+    for (const b of nav.children) {
+      const key=b.dataset.family.toLowerCase(), cluster=key==='其他';
+      const url='url("'+images[cluster ? 'astra' : key]+'")';
+      b.firstElementChild.style.backgroundImage=cluster ? [url,url,url].join(',') : url;
+    }
+    panel.dataset.hd='true';spin.setArtwork(images);
   }
   function draw(p, choices) {
     const model = current(p), levels = efforts(model), tiers = speeds(p);
@@ -534,16 +560,18 @@ function installModelSelector(version, config, artwork) {
     const focus = panel.contains(document.activeElement) ? document.activeElement : null;
     const focusKey = focus?.dataset ? Object.entries(focus.dataset)[0] : null;
     const scroll = list.scrollTop;
-    panel.dataset.family=modelFamily;
+    const moving=panel.dataset.family!==modelFamily;
+    if(moving)panel.dataset.family=modelFamily;
     const visible=[];
     for (const b of nav.children) {
       const family=b.dataset.family;
       b.hidden=family==='其他' && !present.has(family);
       if(b.hidden)delete b.dataset.slot;else visible.push(b);
       b.setAttribute('aria-pressed',String(!b.hidden && family===modelFamily));
-      b.disabled=switching || !present.has(family);
+      b.disabled=!present.has(family);
     }
     orbit.layoutFamilies(visible,modelFamily);
+    if(moving)spin.orbitChanged();
     list.replaceChildren(...rows.filter(m => m.family === modelFamily).map(m => {
       const selected=m.id===p.model;
       const b=button('modelId',m.id,null,selected,m.disabled || switching);
@@ -577,9 +605,16 @@ function installModelSelector(version, config, artwork) {
   function switchFamily(family) {
     if(!panel.isConnected || !families.includes(family) || family===modelFamily)return;
     const p=validProps();
-    if(!p || (pending && pending.id!==p.model))return;
+    if(!p || blocked(p))return;
     const choices=models(p), target=latestInFamily(choices,family);
-    if(target && !p.modelOptionsDisabled && target.model!==p.model)select(p,target.model);
+    // Preview immediately. Serialize native writes and retain only the last user intent.
+    if(pending && pending.id!==p.model) {
+      pending.nextFamily=target && !p.modelOptionsDisabled ? family : null;
+      pending.preview=family;
+    } else {
+      if(pending){pending.nextFamily=null;pending.preview=null;}
+      if(target && !p.modelOptionsDisabled && target.model!==p.model)select(p,target.model);
+    }
     if(!panel.isConnected)return; // Codex can veto a model change and close the picker.
     modelFamily=family;draw(nativeProps(anchor) || p,choices);list.scrollTop=0;orbit.queueLinks();
   }
@@ -599,7 +634,10 @@ function installModelSelector(version, config, artwork) {
       op.timers.push(setTimeout(()=>{
         if (pending!==op) return;
         refresh(true);
-        if (delay===6000 && pending===op) { clearPending();schedule(); }
+        if (delay===6000 && pending===op) {
+          if (!op.sawTarget) modelFamily=null;
+          clearPending();schedule();
+        }
       },delay));
     }
   }
@@ -611,6 +649,14 @@ function installModelSelector(version, config, artwork) {
       return;
     }
     op.sawTarget=true;
+    if (op.nextFamily && panel.isConnected) {
+      const next=latestInFamily(models(p),op.nextFamily);
+      op.nextFamily=null;
+      if (next && next.model!==p.model && !p.modelOptionsDisabled) {
+        select(p,next.model);
+        return;
+      }
+    }
     const choices=speeds(p);
     if (!choices.length) return;
     const best=choices.reduce((a,b)=>speedRank(b)>speedRank(a)?b:a);
@@ -622,8 +668,9 @@ function installModelSelector(version, config, artwork) {
     schedule();
   }
   function close(restoreFocus=false) {
+    if (pending) {pending.nextFamily=null;pending.preview=null;}
     window.removeEventListener('keydown',dismissOnEscape,true);
-    panel.remove(); orbit.detach(); signature=''; modelFamily=null; openedIn=null;
+    spin.detach(); panel.remove(); orbit.detach(); signature=''; modelFamily=null; openedIn=null;
     if (savedExpanded!==undefined && anchor?.getAttribute('aria-expanded')==='true' && !nativeProps(anchor)?.open) {
       if (savedExpanded===null) anchor.removeAttribute('aria-expanded'); else anchor.setAttribute('aria-expanded',savedExpanded);
     }
@@ -666,7 +713,10 @@ function installModelSelector(version, config, artwork) {
       if (anchor.getAttribute('aria-label')!==managedLabel) savedLabel=anchor.getAttribute('aria-label');
       managedLabel=label; anchor.setAttribute('aria-label',label);
     }
-    if (lastModel!==p.model) { lastModel=p.model; modelFamily=info.family; }
+    if (lastModel!==p.model) {
+      lastModel=p.model;
+      modelFamily=(pending?.id===p.model && pending.preview) || info.family;
+    }
     applyFastest(p,verifySpeed);
     if (panel.isConnected) { draw(p,models(p)); orbit.place(); }
   }
@@ -683,9 +733,7 @@ function installModelSelector(version, config, artwork) {
     savedExpanded=anchor.getAttribute('aria-expanded'); anchor.setAttribute('aria-expanded','true');
     if(artwork){
       // The launcher has exited. Activate the embedded HD images just once, on first open.
-      artStyle.textContent='#galaxy-model-selector{'+Object.entries(artwork).map(([key,uri])=>
-        '--galaxy-orbit-'+key+':url("'+uri+'")').join(';')+'}';
-      style.after(artStyle);panel.dataset.hd='true';artwork=null;
+      applyArtwork(artwork);artwork=null;
     }
     panel.toggleAttribute('data-pointer-open',pointer);
     document.body.append(panel);
@@ -788,7 +836,7 @@ function installModelSelector(version, config, artwork) {
     setMetadata(next){windows=next.windows;prices=next.prices;schedule();},
     dispose(){
       this.disposed=true;clearPending();cancelAnimationFrame(frame);lifetime.abort();mutations.disconnect();
-      nativeChanges.disconnect();close();undecorate();artStyle.remove();style.remove();anchor=null;
+      nativeChanges.disconnect();close();spin.dispose();undecorate();style.remove();anchor=null;
       if(window[GLOBAL]===this)delete window[GLOBAL];
     }
   };

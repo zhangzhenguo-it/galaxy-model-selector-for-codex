@@ -35,7 +35,11 @@ async function settings() {
     for (const m of cache.models || []) if (typeof m.slug==='string' && Number.isSafeInteger(m.context_window) && m.context_window>0)
       windows[m.slug.trim().toLowerCase()]=m.context_window;
   } catch { /* No catalog yet. The live model may still provide its window. */ }
-  return makePageScript(prices,windows);
+  const maps = await Promise.all(['terra','luna'].map(async key => {
+    const data = await readFile(new URL('./surfaces/'+key+'-map.webp',import.meta.url));
+    return [key+'Map','data:image/webp;base64,'+data.toString('base64')];
+  }));
+  return makePageScript(prices,windows,Object.fromEntries(maps));
 }
 
 const runText = (exe,args) => execFileSync(exe,args,{encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','ignore'],timeout:12000}).trim();
