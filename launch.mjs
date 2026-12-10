@@ -8,6 +8,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { makePageScript, isChatPage, VERSION } from './selector.mjs';
 
 const local = '127.0.0.1';
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
+const hasStableWebSocket = (nodeMajor > 22 || (nodeMajor === 22 && nodeMinor >= 4)) &&
+  typeof globalThis.WebSocket === 'function';
 const name = 'Galaxy Model Selector';
 const isFile = async p => Boolean(p && await stat(p).then(s=>s.isFile(),()=>false));
 const short = e => e?.message || String(e);
@@ -87,7 +90,13 @@ function pageEndpoint(target,port) {
 
 // Send a single fixed payload. Codex keeps the installed UI after this socket closes.
 async function installPage(url,source) {
-  const socket=new WebSocket(url);
+  let socket;
+  if (hasStableWebSocket) {
+    socket = new globalThis.WebSocket(url);
+  } else {
+    const {default: WebSocketClient} = await import('./vendor/ws/client.cjs');
+    socket = new WebSocketClient(url, {perMessageDeflate:false});
+  }
   let timer;
   try {
     return await new Promise((resolve,reject)=>{
@@ -139,8 +148,7 @@ async function injectOnce(port,child,source) {
 }
 
 async function main(){
-  const [major,minor]=process.versions.node.split('.').map(Number);
-  if(major<22 || (major===22 && minor<4) || typeof WebSocket!=='function')throw Error('请先安装 Node.js 22.4 或更新版本');
+  if(nodeMajor<20)throw Error('请先安装 Node.js 20.0.0 或更新版本');
   const source=await settings(),exe=await findApp(),port=await freePort();
   console.log(name+' '+VERSION+'\n正在启动 '+exe);
   const args=['--remote-debugging-address='+local,'--remote-debugging-port='+port];

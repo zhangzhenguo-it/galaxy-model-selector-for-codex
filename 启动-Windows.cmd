@@ -4,7 +4,7 @@ setlocal
 pushd "%~dp0" || exit /b 1
 where node.exe >nul 2>nul
 if errorlevel 1 (
-  echo Install Node.js 22.4 or newer, then run this file again.
+  echo Install Node.js 20.0.0 or newer, then run this file again.
   pause
   popd
   exit /b 1
