@@ -2,7 +2,7 @@
 import { thumbnails, full } from './artwork.mjs';
 import {createGlobeSpin} from './globe-spin.mjs';
 
-export const VERSION = '1.1.19';
+export const VERSION = '1.1.20';
 
 export function isChatPage(href) {
   try {
@@ -780,7 +780,34 @@ function installModelSelector(version, config, artwork) {
     }
     if (op.effort===undefined && !op.observeTier) clearPending();
   }
+  // The native confirmation is rendered in a portal outside the picker.
+  const modalSelector = 'dialog[open],.codex-dialog[data-state="open"],[role="alertdialog"],[role="dialog"][aria-modal="true"]';
+  function visibleModal(node) {
+    return node.matches(modalSelector) && !node.closest('[hidden],[inert],[aria-hidden="true"],[data-state="closed"],[data-app-shell-active-page="false"]') &&
+      node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
+  }
+  function containsModal(root) {
+    if (root.nodeType === 1 && visibleModal(root)) return true;
+    return Array.from(root.querySelectorAll(modalSelector)).some(visibleModal);
+  }
+  function yieldToModal() {
+    clearPending();
+    close(); // Keep native autofocus and the confirmation's Escape handler in control.
+  }
+  function onModalFocus(event) {
+    const modal = event.target.closest?.(modalSelector);
+    if (modal && visibleModal(modal)) yieldToModal();
+  }
+  // Radix hides background siblings for modal dialogs. Also recognize new
+  // body portals that mount without autofocus. No transcript subtree observer.
+  const modalChanges = new MutationObserver(records => {
+    if (panel.inert || panel.getAttribute('aria-hidden') === 'true' ||
+        records.some(record => Array.from(record.addedNodes).some(node =>
+          node.nodeType === 1 && node !== panel && containsModal(node)))) yieldToModal();
+  });
   function close(restoreFocus=false) {
+    modalChanges.disconnect();
+    document.removeEventListener('focusin',onModalFocus,true);
     if (pending) {pending.nextFamily=null;pending.preview=null;}
     window.removeEventListener('keydown',dismissOnEscape,true);
     spin.detach(); panel.remove(); orbit.detach(); signature=''; modelFamily=null; openedIn=null;
@@ -841,6 +868,7 @@ function installModelSelector(version, config, artwork) {
     refresh();
     const p=nativeProps(anchor);
     if (!anchor || !p || p.open || p.disabled || anchor.disabled || !models(p).length) return false;
+    if (containsModal(document)) return false;
     if (panel.isConnected) return true;
     openedIn=sessionKey(); modelFamily=identify(current(p)).family;
     savedExpanded=anchor.getAttribute('aria-expanded'); anchor.setAttribute('aria-expanded','true');
@@ -850,6 +878,9 @@ function installModelSelector(version, config, artwork) {
     }
     panel.toggleAttribute('data-pointer-open',pointer);
     document.body.append(panel);
+    modalChanges.observe(document.body,{childList:true});
+    modalChanges.observe(panel,{attributes:true,attributeFilter:['aria-hidden','inert']});
+    document.addEventListener('focusin',onModalFocus,true);
     window.addEventListener('keydown',dismissOnEscape,true);
     draw(p,models(p)); orbit.attach(anchor);
     (list.querySelector('[aria-pressed=true]:enabled') || nav.querySelector('[aria-pressed=true]') || panel.querySelector('button')).focus({preventScroll:true});
