@@ -2,7 +2,7 @@
 import { thumbnails, full } from './artwork.mjs';
 import {createGlobeSpin} from './globe-spin.mjs';
 
-export const VERSION = '1.1.16';
+export const VERSION = '1.1.17';
 
 export function isChatPage(href) {
   try {
@@ -54,7 +54,7 @@ button[data-galaxy-ms-label][data-galaxy-ms-family="Astra"]::before{transform:sc
 :root:is([data-theme="dark"],.electron-dark,.dark,.dark-mode):not([data-theme="light"]) button[data-galaxy-ms-label][data-galaxy-ms-family="Astra"]::before{margin-inline:5px;transform:scale(1.85)}
 button[data-galaxy-ms-label]::after{content:attr(data-galaxy-ms-label);color:var(--color-token-text-primary,var(--galaxy-ms-ink));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #galaxy-model-selector{
-  position:fixed;z-index:2147482500;overflow:hidden;isolation:isolate;container-type:size;
+  position:fixed;display:grid;grid-template-rows:minmax(0,1fr) auto;z-index:2147482500;overflow:hidden;isolation:isolate;container-type:size;
   color:var(--galaxy-ms-ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
   --galaxy-track:#aa6bf5;--galaxy-halo:172 108 248;--galaxy-rail-near:color-mix(in srgb,var(--galaxy-track) 70%,white);
   --galaxy-ms-accent:#864acb;--galaxy-ms-on-accent:white;
@@ -143,7 +143,7 @@ button[data-galaxy-ms-label]::after{content:attr(data-galaxy-ms-label);color:var
 #galaxy-model-selector .galaxy-ms-window small{font-size:.83em;font-weight:450}
 #galaxy-model-selector .galaxy-ms-check{width:18px;height:18px;border-radius:100%;border:1.5px solid color-mix(in srgb,var(--galaxy-ms-muted) 65%,var(--galaxy-track));text-align:center;font:650 12px/16px system-ui}
 #galaxy-model-selector [aria-pressed=true] .galaxy-ms-check{background:var(--galaxy-ms-accent);border-color:var(--galaxy-ms-accent);color:var(--galaxy-ms-on-accent)}
-#galaxy-model-selector .galaxy-ms-controls{position:absolute;left:7%;right:7%;bottom:6%;display:flex;align-items:center;justify-content:center;gap:clamp(12px,3cqw,48px);font-weight:600}
+#galaxy-model-selector .galaxy-ms-controls{position:absolute;z-index:4;left:7%;right:7%;bottom:6%;display:flex;align-items:center;justify-content:center;gap:clamp(12px,3cqw,48px);font-weight:600}
 #galaxy-model-selector .galaxy-ms-setting,#galaxy-model-selector .galaxy-ms-effort{display:flex;align-items:center;gap:clamp(7px,1.3cqw,20px)}
 #galaxy-model-selector .galaxy-ms-controls span{white-space:nowrap}
 #galaxy-model-selector .galaxy-ms-segments {
@@ -164,6 +164,7 @@ button[data-galaxy-ms-label]::after{content:attr(data-galaxy-ms-label);color:var
 #galaxy-model-selector .galaxy-ms-segments button[aria-pressed=true]:enabled:hover::before {
   background:var(--galaxy-ms-tint);box-shadow:0 0 0 1px var(--galaxy-ms-accent) inset
 }
+#galaxy-model-selector .galaxy-ms-segments button[data-tier-pending]::before{outline:1px dashed var(--galaxy-ms-accent);outline-offset:-2px}
 #galaxy-model-selector .galaxy-ms-scale{width:clamp(126px,29cqw,480px)}
 #galaxy-model-selector .galaxy-ms-range{display:block;width:calc(100% - var(--galaxy-ms-step-width));height:18px;margin:0 auto;padding:0;background:none;appearance:none;cursor:pointer}
 #galaxy-model-selector .galaxy-ms-range::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(to right,var(--galaxy-ms-accent) var(--galaxy-ms-fill),var(--galaxy-ms-control-line) var(--galaxy-ms-fill))}
@@ -175,13 +176,13 @@ button[data-galaxy-ms-label]::after{content:attr(data-galaxy-ms-label);color:var
 #galaxy-model-selector [hidden]{display:none!important}
 @container (max-width:639px) or (max-height:394px){
   #galaxy-model-selector .galaxy-ms-mist{background:radial-gradient(ellipse 89% 70% at 52% 57%,rgb(var(--galaxy-ms-surface)/.99) 34%,rgb(var(--galaxy-ms-surface)/.91) 71%,transparent 100%)}
-  #galaxy-model-selector .galaxy-ms-stage{inset:3% 0 88px}
+  #galaxy-model-selector .galaxy-ms-stage{position:relative;inset:auto;grid-row:1;min-height:0;margin:2% 0 6px}
   #galaxy-model-selector .galaxy-ms-links{display:none}
   #galaxy-model-selector .galaxy-ms-orbits,#galaxy-model-selector nav{height:50%}
   #galaxy-model-selector nav button{--disk:clamp(28px,min(10cqw,10cqh),59px)}
   #galaxy-model-selector nav button[data-slot="0"]{--disk:clamp(40px,min(17cqw,15cqh),82px)}
   #galaxy-model-selector .galaxy-ms-models{top:51%;left:7%;right:7%;max-height:49%}
-  #galaxy-model-selector .galaxy-ms-controls{bottom:8px;left:4%;right:4%;flex-wrap:wrap;gap:6px 14px}
+  #galaxy-model-selector .galaxy-ms-controls{position:relative;inset:auto;grid-row:2;margin:0 4% 8px;flex-wrap:wrap;gap:6px 14px}
   #galaxy-model-selector .galaxy-ms-controls{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center}
   #galaxy-model-selector .galaxy-ms-scale{width:clamp(165px,47cqw,260px)}
   #galaxy-model-selector .galaxy-ms-models button{min-height:42px;padding:5px}
@@ -189,11 +190,11 @@ button[data-galaxy-ms-label]::after{content:attr(data-galaxy-ms-label);color:var
   #galaxy-model-selector .galaxy-ms-close{top:4px;right:4px}
 }
 @container (max-height:260px){
-  #galaxy-model-selector .galaxy-ms-stage{inset:0 0 47px}
+  #galaxy-model-selector .galaxy-ms-stage{margin:0 0 4px}
   #galaxy-model-selector nav,#galaxy-model-selector .galaxy-ms-orbits{width:44%;height:90%}
   #galaxy-model-selector .galaxy-ms-models{top:4px;bottom:0;left:47%;right:32px;max-height:none}
   #galaxy-model-selector .galaxy-ms-window{display:none}
-  #galaxy-model-selector .galaxy-ms-controls{display:flex;gap:2px 9px;bottom:2px}
+  #galaxy-model-selector .galaxy-ms-controls{display:flex;gap:2px 9px;margin-bottom:2px}
   #galaxy-model-selector .galaxy-ms-scale{width:clamp(150px,28cqw,260px)}
 }
 @media(prefers-reduced-motion:reduce){#galaxy-model-selector *,#galaxy-model-selector *::after{transition:none!important}}
@@ -595,7 +596,9 @@ function installModelSelector(version, config, artwork) {
     const tiers=previewTiers ? tierList(model)?.options || empty : speeds(p);
     const actualTier=p.selectedServiceTier ?? null;
     const manual=op?.manualTier===undefined ? null : tiers.find(t=>tierID(t.value)===op.manualTier);
-    const selectedTier=manual || tiers.find(t=>tierID(t.value)===tierID(actualTier));
+    // Once submitted, keep the native selection authoritative. Mark the
+    // clicked option separately until the native props acknowledge it.
+    const selectedTier=(manual && op.sentTier!==op.manualTier ? manual : null) || tiers.find(t=>tierID(t.value)===tierID(actualTier));
     const tier=selectedTier ? selectedTier.value ?? '' : undefined;
     const tierBusy=previewTiers || Boolean(manual && tierID(manual.value)!==tierID(actualTier));
     const effort=levels.includes(op?.effort) ? op.effort : levels.includes(p.reasoningEffort) ? p.reasoningEffort : model.defaultReasoningEffort;
@@ -613,7 +616,7 @@ function installModelSelector(version, config, artwork) {
       const active=familyOfModel(model);
       modelFamily=present.has(active) ? active : rows[0]?.family || active;
     }
-    const key = JSON.stringify([rows,modelFamily,model.model,effort,tier,tierBusy,previewTiers,levels,
+    const key = JSON.stringify([rows,modelFamily,model.model,effort,tier,tierBusy,manual?.value,previewTiers,levels,
       tiers.map(t=>[t.value,speedName(t)]),effortLocked,tierLocked,Boolean(blocked(p)),switching]);
     if (signature === key) return;
     signature = key;drawnModel=model.model;
@@ -662,6 +665,7 @@ function installModelSelector(version, config, artwork) {
     speedRow.setAttribute('aria-busy',String(tierBusy));
     speedRow.title=tierBusy ? '正在与 Codex 同步速度档位' : '';
     syncButtons(segments,'tier',tiers.map(t=>[t.value ?? '',speedName(t)]),tier,tierLocked);
+    for (const b of segments.children) b.toggleAttribute('data-tier-pending',Boolean(manual && tierBusy && tierID(b.dataset.tier || null)===op.manualTier));
     currentEfforts=levels;
     range.closest('.galaxy-ms-effort').hidden=!levels.length;
     range.max=String(Math.max(0,levels.length-1));
@@ -698,9 +702,13 @@ function installModelSelector(version, config, artwork) {
   function beginSelection(p, id) {
     clearPending();
     const op={id, from:p.model, page:activeRoot(), session:sessionKey(), sawTarget:false, timers:[]};
-    pending=op;
-    // Some native prop commits have no DOM mutation. Stop these bounded
-    // checks as soon as the target and any queued manual edits are resolved.
+    pending=op;armSelection(op);return op;
+  }
+  function armSelection(op) {
+    for (const timer of op.timers) clearTimeout(timer);
+    op.timers.length=0;
+    // Bounded reads cover native commits without DOM mutations, including
+    // late changes after an optimistic native acknowledgement.
     for (const delay of [120,450,1200,3000,6000]) {
       op.timers.push(setTimeout(()=>{
         if (pending!==op) return;
@@ -711,7 +719,6 @@ function installModelSelector(version, config, artwork) {
         }
       },delay));
     }
-    return op;
   }
   function finishSelection(p) {
     const op=pending;
@@ -742,18 +749,19 @@ function installModelSelector(version, config, artwork) {
       }
     }
     if (p.serviceTierOptionsLoading) return;
-    // Model changes never set speed. Submit a queued tier click at most once,
-    // using the target model's current options, then yield to the native state.
-    const requested=op.manualTier;
-    op.manualTier=undefined;
-    if (op.effort===undefined) clearPending();
-    if (requested!==undefined) {
+    // The native callback can finish asynchronously without changing the
+    // trigger's DOM. Keep observing after a manual click, but never retry it.
+    if (op.manualTier!==undefined) {
+      const requested=op.manualTier, actual=tierID(p.selectedServiceTier);
       const choice=speeds(p).find(t=>tierID(t.value)===requested);
-      if (choice && requested!==tierID(p.selectedServiceTier)) {
-        p.onSelectServiceTier(choice.value);
-        schedule();
+      if (choice && op.sentTier!==requested && (requested!==actual || op.sentTier!==undefined)) {
+        op.sentTier=requested;op.observeTier=true;
+        p.onSelectServiceTier(choice.value);schedule();return;
       }
+      if (choice && requested!==actual) return;
+      op.manualTier=op.sentTier=undefined;
     }
+    if (op.effort===undefined && !op.observeTier) clearPending();
   }
   function close(restoreFocus=false) {
     if (pending) {pending.nextFamily=null;pending.preview=null;}
@@ -860,12 +868,20 @@ function installModelSelector(version, config, artwork) {
       const options=previewSpeeds(p,model) ? tierList(model)?.options || empty : speeds(p);
       const choice=options.find(t=>(t.value ?? '')===value);
       if (!choice) return;
-      if (!op && p.serviceTierOptionsLoading) op=beginSelection(p,model.model);
-      if (!op) {
-        if (tierID(choice.value)!==tierID(p.selectedServiceTier)) p.onSelectServiceTier(choice.value);
-        schedule();return;
+      const requested=tierID(choice.value);
+      if (!op && !p.serviceTierOptionsLoading && requested===tierID(p.selectedServiceTier)) return;
+      if (!op) op=beginSelection(p,model.model);
+      else {
+        if (op.manualTier===requested) {
+          if (op.sentTier!==requested || requested===tierID(p.selectedServiceTier)) return;
+          // A new explicit click may retry a selection the host has not applied.
+          // Timer and mutation callbacks never reset sentTier to retry a write.
+          op.sentTier=undefined;
+        }
+        if (!p.serviceTierOptionsLoading && model.model===p.model && op.manualTier===undefined && requested===tierID(p.selectedServiceTier)) return;
+        armSelection(op);
       }
-      op.manualTier=tierID(choice.value);
+      op.manualTier=requested;
     }
     draw(p,choices);
     if (p.model===op.id) finishSelection(p);
