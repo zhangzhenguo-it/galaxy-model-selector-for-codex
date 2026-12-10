@@ -1,8 +1,10 @@
-# GPT Galaxy Model Selector
+# Galaxy Model Selector
+
+本项目是为 OpenAI Codex 桌面端独立开发的第三方工具，与 OpenAI 无隶属或合作关系，也未获 OpenAI 官方认可或赞助。
 
 给 Codex 桌面端的模型按钮加上一条可交互的星轨。点击太阳、星芒、地球或月亮，即可切换 Sol、Astra、Terra 或 Luna 系列，并在同一面板查看型号、参考价格和上下文窗口。支持浅色和深色主题。
 
-**仅在 macOS 上测试过。Windows 提供启动脚本，尚未实机验证。** 这是一个非官方的桌面界面定制项目。使用自己的 Codex 账号即可，无需向脚本提供 API Key。
+**仅在 macOS 上测试过。Windows 提供启动脚本，尚未实机验证。**使用自己的 Codex 账号即可，无需向脚本提供 API Key。
 
 ## 效果展示
 

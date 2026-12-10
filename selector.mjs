@@ -1,4 +1,4 @@
-// GPT Galaxy Model Selector · 页面端。无第三方依赖。
+// Galaxy Model Selector · 页面端。无第三方依赖。
 import { thumbnails, full } from './artwork.mjs';
 
 export const VERSION = '1.1.6';

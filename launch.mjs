@@ -1,4 +1,4 @@
-// GPT Galaxy Model Selector · 启动器。只连接本次启动的桌面客户端。
+// Galaxy Model Selector · 启动器。只连接本次启动的桌面客户端。
 import { readFile, stat } from 'node:fs/promises';
 import { join, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
@@ -8,7 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { makePageScript, isChatPage, VERSION } from './selector.mjs';
 
 const local = '127.0.0.1';
-const name = 'GPT Galaxy Model Selector';
+const name = 'Galaxy Model Selector';
 const isFile = async p => Boolean(p && await stat(p).then(s=>s.isFile(),()=>false));
 const short = e => e?.message || String(e);
 
