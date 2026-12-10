@@ -92,4 +92,4 @@ macOS Apple Silicon 上已验证启动脚本能打开真实桌面客户端，注
 
 本项目采用 [MIT 许可证](./LICENSE)。
 
-本项目是为 OpenAI Codex 桌面端独立开发的第三方工具，与 OpenAI 无隶属或合作关系。
+本项目是为 OpenAI Codex 桌面端独立开发的第三方工具。
