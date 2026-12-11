@@ -1,53 +1,57 @@
 # Galaxy Model Selector
 
-给 Codex 桌面端的模型按钮加上一条可交互的星轨。点击太阳、星芒、地球或月亮，即可切换 Sol、Astra、Terra 或 Luna 系列，并在同一面板查看型号、参考价格和上下文窗口。支持浅色和深色主题。
+English | [简体中文](./README.zh-CN.md)
 
-**仅在 macOS 上测试过。Windows 提供启动脚本，尚未实机验证。** 使用自己的 Codex 账号即可，无需向脚本提供 API Key。
+Turn the Codex desktop model button into an interactive orbit. Select the Sun, starburst, Earth, or Moon to switch to the Sol, Astra, Terra, or Luna family. The panel shows model names, reference prices, and context windows in light and dark themes.
 
-## 效果展示
+The selector follows the Codex interface language. Selecting Chinese manually or detecting it automatically shows Simplified Chinese. All other languages use English. Changes apply while the panel is open.
 
-两张截图均选中 GPT-6.2-Sol，速度为「极速」，推理强度为「极高」。
+**Tested on macOS. The Windows launcher still needs testing on Windows.** Sign in with your usual Codex account.
 
-**浅色主题**
+## Screenshots
 
-![浅色星轨中的 Sol 系列，右侧列出三款型号的参考价格和上下文窗口](./docs/images/galaxy-selector-light.png)
+Both screenshots show GPT-6.2-Sol with Ultrafast speed and XHigh reasoning effort.
 
-**深色主题**
+**Light theme**
 
-![深色星轨中的 Sol 系列，橙色轨迹连接太阳与右侧的型号列表](./docs/images/galaxy-selector-dark.png)
+![Sol in the light theme with reference prices and context windows for three models](./docs/images/galaxy-selector-light-en.png)
 
-## 一键启动
+**Dark theme**
 
-先安装 Codex 桌面应用和 [Node.js](https://nodejs.org/) **20.0.0 或更新版本**。新安装建议选择仍受支持的 LTS 版本。项目无需运行 `npm install`，也没有构建步骤。请保留下载包的目录结构，包括 `vendor/`。
+![Sol in the dark theme with orange paths linking the Sun to the model list](./docs/images/galaxy-selector-dark-en.png)
 
-| 平台 | 运行方式 |
+## Quick start
+
+Install the Codex desktop app and [Node.js](https://nodejs.org/) **20.0.0 or later**. For a new Node installation, choose a supported LTS release. Keep the downloaded directory structure intact, including `vendor/`. The launchers run directly with Node.js.
+
+| Platform | Launch |
 | --- | --- |
-| macOS | 保存当前工作，用 `⌘Q` 完全退出 Codex，再双击 **启动-macOS.command**。 |
-| Windows | 保存当前工作，完全退出 Codex（若驻留系统托盘，也从托盘退出），再双击 **启动-Windows.cmd**。 |
+| macOS | Save your work, quit Codex with `⌘Q`, and double-click **launch-macos.command**. |
+| Windows | Save your work, fully exit Codex, including from the system tray if present, and double-click **launch-windows.cmd**. |
 
-看到 **「一次性注入完成」** 后，启动器会自动退出，可以关闭终端。进入聊天，点击输入框旁的模型按钮即可打开星轨。即使第一次打开时终端已经关闭，高清星体也能正常显示。
+When you see `Installation complete`, the launcher exits and you can close the terminal. Open a chat and click the model button next to the composer. The high-resolution artwork is available on the first open even after the launcher exits.
 
-同一窗口内切换聊天可以继续使用。之后新开的独立窗口或整页重新加载不会自动注入。如需重新载入，保存工作、完全退出 Codex，再运行启动脚本。
+The selector stays available as you switch chats in the same window. For a new window or after a full page reload, save your work, quit Codex completely, and run the launcher again.
 
-也可以在项目目录打开终端，在任一平台运行下面的命令。
+You can also run this command from a terminal in the project directory on either platform.
 
 ```sh
 node launch.mjs
 ```
 
-## 使用星轨
+## Using the selector
 
-- **悬停星体**。鼠标指向太阳、地球或月球时，星体放大并绕轴自转。移开后停在当前角度，再次悬停会接着转。指向 Astra 时，星芒会放大并轻轻闪烁。开启系统「减少动态效果」后只显示放大效果。
-- **切换系列**。点击星体、左右拖动星轨，或聚焦系列按钮后按左右方向键。切换会选中该系列可用的最高版本。点具体型号可手动改选，收起面板再打开会保留选择。
-- **切换速度和推理强度**。切型号时跟随 Codex 原生菜单的速度设置。需要调整时可直接点选速度档，当前档位和可用选项由客户端决定。
-- **查看模型信息**。型号旁显示输入、缓存输入、输出的基础参考价，以及已知的上下文窗口。当客户端没有提供可见的其他型号时，「其他」星体自动隐藏。
-- **收起或停用**。按 `Esc` 关闭选择器，焦点回到模型按钮。要停用注入，完全退出 Codex，再用原来的应用图标启动。
+- **Hover over a celestial body.** The Sun, Earth, and Moon enlarge and rotate. Moving the pointer away pauses the rotation, and hovering again resumes it from the same angle. The Astra starburst enlarges and shimmers. With Reduce Motion enabled, hovering only enlarges the artwork.
+- **Switch families.** Click a celestial body, drag the orbit sideways, or focus a family button and use the arrow keys. Switching selects the highest available version in the new family. Click a specific model to choose it. Reopening the panel retains your selection.
+- **Adjust speed and reasoning effort.** Speed follows the native Codex menu when you change models. Select a speed or reasoning level from the options the client makes available.
+- **Inspect model information.** Each row shows reference prices for input, cached input, and output, plus the context window when known. The Other family appears when the client has a visible model outside the named families.
+- **Close or disable the selector.** Press `Esc` to close the panel and return focus to the model button. To restore the native selector, fully quit Codex and reopen it from its app icon.
 
-## 调整价格
+## Reference prices
 
-直接编辑 [prices.json](./prices.json)，保存后退出 Codex，再运行一次启动脚本。文件中的价格只用于展示，单位为 **美元 / 百万 token**，不会更改计费或订阅额度。随附数值是可编辑的参考表，不会在线更新。
+Edit [prices.json](./prices.json), save it, quit Codex, and run the launcher again. Prices are editable references in **USD per million tokens**. Your provider controls actual billing and subscription limits.
 
-下面是一条格式示例，编辑时请保持整个文件是合法 JSON 数组。
+Keep the file as a valid JSON array.
 
 ```json
 [
@@ -60,40 +64,38 @@ node launch.mjs
 ]
 ```
 
-模型 ID 匹配时忽略大小写。`"*"` 是可选的默认参考价，选用时界面会标「默认」。如果只想显示明确配置的价格，可以删掉 `"*"`。未命中的型号会显示「未配置定价」。三个单价都必须是非负数。
+Model IDs are matched without regard to case. The optional `"*"` entry supplies a price labeled Default. Remove it to show prices only for explicitly configured models. Unmatched models then show No pricing configured. Each unit price must be a non-negative number.
 
-## 找不到桌面应用时
+## Finding the desktop app
 
-macOS 会在系统和用户的 Applications 目录里查找，并校验应用标识。如果你把应用放在其他位置，在项目目录运行下面的命令，把路径换成实际的 `.app` 路径。
+On macOS, the launcher searches the system and user Applications folders and checks the bundle identifier. If your installation is elsewhere, run this command in the project directory with the actual app bundle path.
 
 ```sh
-CODEX_APP_PATH="/你的路径/Codex.app" node launch.mjs
+CODEX_APP_PATH="/path/to/Codex.app" node launch.mjs
 ```
 
-Windows 会尝试从当前用户的安装包清单和常见安装位置定位桌面客户端。若未找到，可在项目目录打开 PowerShell，指定桌面应用的实际路径。请勿选用命令行版 `codex.exe`。
+On Windows, the launcher checks the current user's app package manifest and common install locations. If the launcher cannot locate the app, open PowerShell in the project directory and provide the path to the desktop executable.
 
 ```powershell
 $env:CODEX_APP_PATH = 'D:\Apps\Codex\Codex.exe'
 node .\launch.mjs
 ```
 
-- **提示找不到 Node**。运行 `node --version` 检查版本，安装或升级后重新打开终端。macOS 双击脚本使用当前 `PATH` 中的 `node`，也会查找常见安装目录。如果只有终端能找到 Node，请在该终端进入项目目录并运行 `node launch.mjs`。
-- **macOS 提示脚本没有执行权限**。可以在目录中运行 `chmod +x ./启动-macOS.command`，或直接使用上面的 Node 命令。
-- **应用已打开但没有星轨**。先确认启动时显示「一次性注入完成」，再进入有原生模型按钮的聊天。客户端升级可能改变页面地址、按钮或模型字段。
-- **需要适配你的版本**。可以请 AI 帮忙。提供系统、Codex 和 Node 版本、终端错误，以及 [实现原理](./实现原理.md) 中对应的一节。不要提供账号信息、令牌或聊天记录。
+- **Node is missing.** Check with `node --version`. Reopen the terminal after installing or upgrading Node. The macOS launcher looks for Node on the current `PATH` and in common install locations. If Node is only available inside your terminal, use `node launch.mjs` there.
+- **macOS cannot execute the launcher.** Run `chmod +x ./launch-macos.command` in the project directory or use the Node command above.
+- **Codex opens without an orbit.** Confirm that the launcher printed `Installation complete` and open a chat with a native model button. Client updates may change the page address, selectors, or model fields.
+- **A client version needs an adaptation.** Share your operating system, Codex and Node versions, the terminal error, and the relevant section of the [architecture guide](./ARCHITECTURE.md). Keep account details, tokens, and chat transcripts private.
 
-## 本地调试和测试范围
+## Local debugging and test coverage
 
-启动器为这次 Codex 运行开启仅绑定 `127.0.0.1` 的临时调试端口。调试端口有操作桌面页面的能力，请勿转发、共享或暴露到局域网。注入完成后没有后台启动器。调试端口由 Codex 持有，完全退出 Codex 才会关闭。
+The launcher opens a temporary debug port bound to `127.0.0.1` for this Codex instance. The port can control the desktop page. Keep it private and on loopback. The launcher exits after installation, and Codex holds the port until the app quits.
 
-macOS Apple Silicon 上已验证启动脚本能打开真实桌面客户端，注入成功后自动退出。在隔离配置中用测试模型验证了模型筛选、系列切换、价格、上下文、速度、推理强度、高清素材和 Esc。测试没有发送模型请求。Windows 的安装位置和启动参数可能需要按版本调整。
+On Apple Silicon macOS, the launcher has been tested with the desktop client through startup, installation, and automatic launcher exit. In an isolated profile, test models covered catalog filtering, family switching, reference prices, context windows, speed, reasoning effort, high-resolution artwork, and Esc without sending model requests. Windows installation paths and launch flags may vary by client version.
 
-## 友情链接
+## Community
 
-- [LINUX DO 社区](https://linux.do)
+- [LINUX DO](https://linux.do)
 
-## 开源协议
+## License
 
-本项目采用 [MIT 许可证](./LICENSE)。
-
-本项目是为 Codex 桌面端独立开发的第三方工具。
+This independent third-party tool for Codex desktop is available under the [MIT License](./LICENSE).

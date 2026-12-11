@@ -1,6 +1,8 @@
-# 自转表面贴图
+# Surface maps for globe rotation
 
-- 地球底图来自 [NASA/Goddard Space Flight Center Scientific Visualization Studio 的 Blue Marble](https://svs.gsfc.nasa.gov/2915/)，由 Reto Stöckli（NASA/GSFC）和 NASA Earth Observatory 提供。云层使用 [NASA Blue Marble 云图的透明通道版本](https://github.com/MaxwellLee/physics-lab/blob/main/assets/textures/SOURCES.md)，原始图像由 Reto Stöckli 制作，Robert Simmon 参与图像处理。云层沿经度在重叠区平滑衔接，陆地和海洋保留原始坐标。两层合成为 2048 × 1024 的无损 WebP。
-- 月球底图来自 [NASA's Scientific Visualization Studio 的 CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/)，使用 LRO 的 LROC 和 LOLA 数据。保留 4096 × 2048 分辨率，按原月球图标色调转为灰度，保存为无损 WebP。
+English | [简体中文](./README.zh-CN.md)
 
-三个球体均以未修改的高清原图作为正面；零角度直接采样原图。地球、月球的背面用全球贴图补全，色调按原图正面的亮度和各颜色通道校准。太阳向背面转动时使用原图内部的光球纹理作连续投影，日冕和日珥保留在原图上。
+- The Earth base map uses [NASA Goddard Scientific Visualization Studio's Blue Marble](https://svs.gsfc.nasa.gov/2915/), credited to Reto Stöckli (NASA/GSFC) and NASA Earth Observatory. The cloud layer uses an [alpha-channel version of the NASA Blue Marble cloud map](https://github.com/MaxwellLee/physics-lab/blob/main/assets/textures/SOURCES.md). Reto Stöckli made the original imagery, with image processing by Robert Simmon. The cloud layer blends across the longitude seam, and the land and oceans retain their original coordinates. The two layers are combined into a 2048 × 1024 lossless WebP.
+- The Moon map uses [NASA Scientific Visualization Studio's CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) based on LROC and LOLA data from the Lunar Reconnaissance Orbiter. The lossless WebP retains the 4096 × 2048 resolution and uses grayscale tones matched to the Moon icon.
+
+All three rotating bodies show the original high-resolution artwork at zero rotation. Global maps fill the back of Earth and the Moon, with brightness and color channels calibrated to the original front images. As the Sun turns, its back uses a continuous projection of the photospheric texture from the interior of the original artwork. The original image supplies the corona and prominences.

@@ -1,8 +1,10 @@
-# WebSocket 兼容客户端
+# WebSocket compatibility client
 
-`client.cjs` 来自 [ws 8.23.2](https://github.com/websockets/ws/tree/8.23.2)，按 [MIT 许可证](./LICENSE)分发。仅打包客户端，关闭可选原生扩展。用户启动选择器时无需运行 npm。
+English | [简体中文](./README.zh-CN.md)
 
-更新此文件时，可在空的临时目录中运行下面的命令，再把生成的 `client.cjs` 和 `package/LICENSE` 一起复制到本目录。
+`client.cjs` is bundled from [ws 8.23.2](https://github.com/websockets/ws/tree/8.23.2) and distributed under the [MIT License](./LICENSE). The bundle includes the client with optional native extensions disabled so the launcher can run directly with Node.js.
+
+To update the bundle, run these commands in an empty temporary directory, then copy the generated `client.cjs` and `package/LICENSE` into this directory.
 
 ```sh
 npm pack --ignore-scripts ws@8.23.2

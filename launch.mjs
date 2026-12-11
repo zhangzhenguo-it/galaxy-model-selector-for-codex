@@ -1,4 +1,4 @@
-// Galaxy Model Selector · 启动器。只连接本次启动的桌面客户端。
+// Galaxy Model Selector launcher. Connects to the desktop client started by this process.
 import { readFile, stat } from 'node:fs/promises';
 import { join, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
@@ -19,16 +19,16 @@ async function settings() {
   let prices;
   try {
     prices = JSON.parse((await readFile(new URL('./prices.json',import.meta.url),'utf8')).replace(/^\uFEFF/,''));
-    if (!Array.isArray(prices)) throw Error('顶层必须是数组');
+    if (!Array.isArray(prices)) throw Error('The top-level value must be an array');
     const seen = new Set();
     for (const [i,row] of prices.entries()) {
       const id = row?.modelName?.trim?.().toLowerCase();
-      if (!id || seen.has(id)) throw Error('第 '+(i+1)+' 项的 modelName 为空或重复');
+      if (!id || seen.has(id)) throw Error('Entry '+(i+1)+' has a missing or duplicate modelName');
       row.modelName = id; seen.add(id);
       for (const key of ['inputPerMillion','cachedInputPerMillion','outputPerMillion'])
-        if (!Number.isFinite(row[key]) || row[key]<0) throw Error(id+' 的 '+key+' 必须是非负数');
+        if (!Number.isFinite(row[key]) || row[key]<0) throw Error(id+': '+key+' must be a non-negative number');
     }
-  } catch (err) { throw Error('无法读取 prices.json。'+short(err)); }
+  } catch (err) { throw Error('Could not read prices.json: '+short(err)); }
   const windows = Object.create(null);
   try {
     const cache = JSON.parse(await readFile(join(process.env.CODEX_HOME || join(homedir(),'.codex'),'models_cache.json'),'utf8'));
@@ -45,7 +45,7 @@ async function settings() {
 const runText = (exe,args) => execFileSync(exe,args,{encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','ignore'],timeout:12000}).trim();
 async function findApp() {
   const explicit=process.env.CODEX_APP_PATH;
-  if (explicit && !isAbsolute(explicit)) throw Error('CODEX_APP_PATH 需要完整的绝对路径');
+  if (explicit && !isAbsolute(explicit)) throw Error('CODEX_APP_PATH must be an absolute path');
   if (process.platform === 'darwin') {
     const bundles=explicit?[explicit]:['/Applications',join(homedir(),'Applications')].flatMap(d=>['Codex.app','ChatGPT.app'].map(n=>join(d,n)));
     for(const bundle of bundles) {
@@ -71,8 +71,8 @@ async function findApp() {
         candidates.push(join(d,'Codex','Codex.exe'));
     }
     for(const p of candidates)if(await isFile(p))return p;
-  } else throw Error('当前仅提供 macOS 和 Windows 启动方式');
-  throw Error('未找到 Codex 桌面应用。请按 README 设置 CODEX_APP_PATH。');
+  } else throw Error('The launcher supports macOS and Windows');
+  throw Error('Codex desktop app not found. See the README for how to set CODEX_APP_PATH.');
 }
 
 async function freePort() {
@@ -104,16 +104,16 @@ async function installPage(url,source) {
   let timer;
   try {
     return await new Promise((resolve,reject)=>{
-      timer=setTimeout(()=>reject(Error('页面没有及时确认注入')),12000);
-      socket.onerror=()=>reject(Error('页面调试连接失败'));
-      socket.onclose=()=>reject(Error('页面在确认注入前已关闭'));
+      timer=setTimeout(()=>reject(Error('The page timed out while confirming installation')),12000);
+      socket.onerror=()=>reject(Error('Could not connect to the page debugger'));
+      socket.onclose=()=>reject(Error('The page closed before confirming installation'));
       socket.onopen=()=>socket.send(JSON.stringify({id:1,method:'Runtime.evaluate',
         params:{expression:source,awaitPromise:true,returnByValue:true}}));
       socket.onmessage=({data})=>{
         const msg=JSON.parse(data);if(msg.id!==1)return;
         const error=msg.error?.message || msg.result?.exceptionDetails?.exception?.description || msg.result?.exceptionDetails?.text;
         if(error)reject(Error(error));
-        else if(msg.result?.result?.value!==true)reject(Error('主页面未确认选择器已安装'));
+        else if(msg.result?.result?.value!==true)reject(Error('The main page did not confirm selector installation'));
         else resolve();
       };
     });
@@ -146,23 +146,23 @@ async function injectOnce(port,child,source) {
     // A window can be replaced during startup. Re-read the target list before retrying.
     if(++failures>=3)break;
   }
-  if(lastError)throw Error('有页面未能完成注入。'+short(lastError));
-  if(connected)throw Error('未找到兼容的 Codex 主页面，请查阅 README 的版本适配说明。');
-  throw Error('未连接本次启动的 Codex。请保存工作并完全退出已运行的桌面客户端，再运行脚本。');
+  if(lastError)throw Error('Could not install the selector in every eligible page: '+short(lastError));
+  if(connected)throw Error('No compatible Codex main page found. See the compatibility notes in the README.');
+  throw Error('Could not connect to the newly launched Codex instance. Save your work, quit Codex completely, and run the launcher again.');
 }
 
 async function main(){
-  if(nodeMajor<20)throw Error('请先安装 Node.js 20.0.0 或更新版本');
+  if(nodeMajor<20)throw Error('Install Node.js 20.0.0 or later');
   const source=await settings(),exe=await findApp(),port=await freePort();
-  console.log(name+' '+VERSION+'\n正在启动 '+exe);
+  console.log(name+' '+VERSION+'\nLaunching '+exe);
   const args=['--remote-debugging-address='+local,'--remote-debugging-port='+port];
   // Keep Chromium's single-instance lock in the same profile if Codex was explicitly given one.
   const profile=process.env.CODEX_ELECTRON_USER_DATA_PATH;
   if(profile && isAbsolute(profile))args.push('--user-data-dir='+profile);
   const child=spawn(exe,args,{detached:true,stdio:'ignore'});
   child.on('error',err=>{child.failure=err;});child.unref();
-  if(child.pid)console.log('本次启动的进程 PID '+child.pid);
+  if(child.pid)console.log('Started process PID '+child.pid);
   const count=await injectOnce(port,child,source);
-  console.log('一次性注入完成（'+count+' 个页面）。启动器已断开，可以关闭终端。');
+  console.log('Installation complete ('+count+(count===1 ? ' page' : ' pages')+'). The launcher has disconnected. You can close this terminal.');
 }
-main().catch(e=>{console.error(name+'。'+short(e));process.exitCode=1;});
+main().catch(e=>{console.error(name+': '+short(e));process.exitCode=1;});

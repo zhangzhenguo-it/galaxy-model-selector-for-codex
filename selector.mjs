@@ -1,8 +1,8 @@
-// Galaxy Model Selector · 页面端。无第三方依赖。
+// Galaxy Model Selector page script. No third-party dependencies.
 import { thumbnails, full } from './artwork.mjs';
 import {createGlobeSpin} from './globe-spin.mjs';
 
-export const VERSION = '1.1.20';
+export const VERSION = '1.1.21';
 
 export function isChatPage(href) {
   try {
@@ -69,7 +69,7 @@ button[data-galaxy-ms-label]::after{content:attr(data-galaxy-ms-label);color:var
 :root:is([data-theme="dark"],.dark,.dark-mode) #galaxy-model-selector[data-family=Sol]{
   --galaxy-track:#ff8357;--galaxy-rail-near:#ffb285;
 }
-#galaxy-model-selector[data-family=Astra],#galaxy-model-selector[data-family="其他"]{--galaxy-track:#aa6bf5;--galaxy-halo:172 108 248}
+#galaxy-model-selector[data-family=Astra],#galaxy-model-selector[data-family=Other]{--galaxy-track:#aa6bf5;--galaxy-halo:172 108 248}
 #galaxy-model-selector[data-family=Terra]{--galaxy-track:#5fa8e9;--galaxy-ms-accent:#1c6db1;--galaxy-halo:87 156 245}
 #galaxy-model-selector[data-family=Luna]{--galaxy-track:#a7a4bd;--galaxy-ms-accent:#69677f;--galaxy-halo:184 179 218}
 :root:is([data-theme="dark"],.dark,.dark-mode) #galaxy-model-selector{
@@ -114,7 +114,7 @@ button[data-galaxy-ms-label]::after{content:attr(data-galaxy-ms-label);color:var
 #galaxy-model-selector [data-celestial]{display:block;position:absolute;inset:0;transition:transform .18s ease-out;pointer-events:none}
 #galaxy-model-selector[data-hd=true] [data-celestial]{background-position:center;background-size:contain;background-repeat:no-repeat}
 #galaxy-model-selector [data-slot="0"]{background:radial-gradient(ellipse closest-side,rgb(var(--galaxy-halo)/.27) 44%,rgb(var(--galaxy-halo)/.16) 72%,transparent 102%)}
-#galaxy-model-selector[data-hd=true] [data-celestial="其他"]{background-position:10% 79%,64% 15%,100% 79%;background-size:38% auto,48% auto,31% auto}
+#galaxy-model-selector[data-hd=true] [data-celestial=Other]{background-position:10% 79%,64% 15%,100% 79%;background-size:38% auto,48% auto,31% auto}
 #galaxy-model-selector nav button:enabled:hover [data-celestial]{transform:translateY(-3%) scale(1.06)}
 @media (any-hover:hover) and (prefers-reduced-motion:no-preference){
   #galaxy-model-selector nav button:enabled:hover [data-celestial=Astra]::after{
@@ -385,21 +385,40 @@ function installModelSelector(version, config, artwork) {
   }
   previous?.dispose();
   const selector = '[data-codex-composer-root] button[data-composer-navigation-target="reasoning"],button[data-codex-intelligence-trigger]';
-  const families = ['Sol', 'Astra', 'Terra', 'Luna', '其他'];
-  const effortNames = {none:'无', minimal:'最低', low:'低', medium:'中', high:'高', xhigh:'极高', max:'最高', ultra:'Ultra'};
+  const otherFamily = 'Other';
+  const namedFamilies = ['Sol', 'Astra', 'Terra', 'Luna'];
+  const families = [...namedFamilies, otherFamily];
+  const messages = {
+    zh: {
+      selectModel:'选择模型', close:'关闭星轨', closeTitle:'关闭 (Esc)', families:'模型系列', models:'可用模型', other:'其他',
+      speed:'速度', speedMode:'速度模式', reasoning:'推理强度', reasoningEffort:'推理强度', syncingSpeed:'正在与 Codex 同步速度档位',
+      speeds:{standard:'标准', priority:'快速', ultrafast:'极速'},
+      efforts:{none:'无', minimal:'最低', low:'低', medium:'中', high:'高', xhigh:'极高', max:'最高', ultra:'Ultra'},
+      noPrice:'未配置定价', defaultPrice:'默认', input:'输入', cachedInput:'缓存', output:'输出',
+      priceTitle:'美元 / 百万 Token（输入、缓存输入、输出基础价）', context:'上下文', contextWindow:'上下文窗口'
+    },
+    en: {
+      selectModel:'Select model', close:'Close model selector', closeTitle:'Close (Esc)', families:'Model families', models:'Available models', other:'Other',
+      speed:'Speed', speedMode:'Speed mode', reasoning:'Reasoning', reasoningEffort:'Reasoning effort', syncingSpeed:'Syncing speed with Codex',
+      speeds:{standard:'Standard', priority:'Fast', ultrafast:'Ultrafast'},
+      efforts:{none:'None', minimal:'Minimal', low:'Low', medium:'Medium', high:'High', xhigh:'XHigh', max:'Max', ultra:'Ultra'},
+      noPrice:'No pricing configured', defaultPrice:'Default', input:'Input', cachedInput:'Cached', output:'Output',
+      priceTitle:'Base prices in USD per million tokens (input, cached input, output)', context:'Context', contextWindow:'Context window'
+    }
+  };
   const panel = document.createElement('section');
   panel.id = 'galaxy-model-selector';
   panel.setAttribute('role','dialog');
-  panel.setAttribute('aria-label','选择模型');
   panel.setAttribute('data-codex-escape-boundary','');
   panel.innerHTML = `<div class="galaxy-ms-mist" aria-hidden="true"></div>
-    <button type="button" class="galaxy-ms-close" aria-label="关闭星轨" title="关闭 (Esc)">×</button>
-    <div class="galaxy-ms-stage"><nav aria-label="模型系列"></nav><div class="galaxy-ms-models" role="group" aria-label="可用模型"></div></div>
-    <div class="galaxy-ms-controls"><div class="galaxy-ms-setting" data-speed><span>速度</span><div class="galaxy-ms-segments" role="group" aria-label="速度模式"></div></div>
-    <div class="galaxy-ms-effort"><span>推理强度</span><div class="galaxy-ms-scale"><input type="range" class="galaxy-ms-range" min="0" step="1" aria-label="推理强度"><div class="galaxy-ms-ticks"></div></div></div></div>`;
+    <button type="button" class="galaxy-ms-close">×</button>
+    <div class="galaxy-ms-stage"><nav></nav><div class="galaxy-ms-models" role="group"></div></div>
+    <div class="galaxy-ms-controls"><div class="galaxy-ms-setting" data-speed><span></span><div class="galaxy-ms-segments" role="group"></div></div>
+    <div class="galaxy-ms-effort"><span></span><div class="galaxy-ms-scale"><input type="range" class="galaxy-ms-range" min="0" step="1"><div class="galaxy-ms-ticks"></div></div></div></div>`;
   const nav = panel.querySelector('nav'), list = panel.querySelector('.galaxy-ms-models');
   const segments = panel.querySelector('.galaxy-ms-segments'), ticks = panel.querySelector('.galaxy-ms-ticks');
   const range = panel.querySelector('input'), speedRow = panel.querySelector('[data-speed]');
+  const closeButton = panel.querySelector('.galaxy-ms-close'), effortRow = panel.querySelector('.galaxy-ms-effort');
   const style = document.createElement('style');
   style.textContent = config.css;
   (document.head || document.documentElement).append(style);
@@ -428,10 +447,9 @@ function installModelSelector(version, config, artwork) {
     }
     return null;
   }
-  const namedFamilies = families.slice(0,-1);
   function familyOfModel(model) {
     const match = text => namedFamilies.find(f => text.includes(f.toLowerCase()));
-    return match(String(model.displayName || '').toLowerCase()) || match(String(model.model || '').toLowerCase()) || '其他';
+    return match(String(model.displayName || '').toLowerCase()) || match(String(model.model || '').toLowerCase()) || otherFamily;
   }
   function modelVersion(model,family) {
     const id=String(model.model || ''), name=String(model.displayName || id);
@@ -458,7 +476,7 @@ function installModelSelector(version, config, artwork) {
   }
   function identify(model) {
     const family=familyOfModel(model), name=String(model.displayName || model.model || '');
-    return {family,label:family==='其他' ? name : modelVersion(model,family) || name};
+    return {family,label:family===otherFamily ? name : modelVersion(model,family) || name};
   }
   function newer(a,b) {
     for(let i=0;i<Math.max(a.length,b.length);i++) {
@@ -514,7 +532,7 @@ function installModelSelector(version, config, artwork) {
     return (p.serviceTierOptions || []).filter(t => !t.disabled && !t.disabledReason &&
       (t.value == null || !supported || supported.has(tierID(t.value))));
   }
-  const speedName = t => ({priority:'快速', fast:'快速', ultrafast:'极速'})[t.value] || (t.value == null ? '标准' : t.tier?.name || t.label?.defaultMessage || t.value);
+  const speedName = t => copy.speeds[tierID(t.value) ?? 'standard'] || t.tier?.name || t.label?.defaultMessage || t.value;
   // Codex's composer uses a filled bolt for Fast and the double bolt for Ultrafast.
   // Keep their native viewBoxes so compact and expanded composers use the same artwork.
   const fastBolt = {viewBox:'0 0 24 24', path:'M11.9125 21.4125C11.5292 21.8625 11.0292 22.0958 10.4125 22.1125C9.79586 22.1291 9.29586 21.9208 8.91252 21.4875C8.53752 21.0541 8.45836 20.4541 8.67503 19.6875L9.68752 16H4.57502C4.00836 16 3.56669 15.8375 3.25002 15.5125C2.93336 15.1791 2.77502 14.7791 2.77502 14.3125C2.77502 13.8375 2.92919 13.4125 3.23752 13.0375L12.1375 2.47497C12.5209 2.02497 13.0209 1.79164 13.6375 1.77497C14.2542 1.75831 14.75 1.96664 15.125 2.39997C15.5084 2.83331 15.5917 3.43331 15.375 4.19997L14.3125 7.99998H19.425C19.9917 7.99998 20.4334 8.16664 20.75 8.49997C21.075 8.83331 21.2375 9.23748 21.2375 9.71247C21.2375 10.1791 21.0792 10.5958 20.7625 10.9625L11.9125 21.4125Z'};
@@ -539,15 +557,15 @@ function installModelSelector(version, config, artwork) {
     if (speedIcon.parentNode!==anchor) anchor.prepend(speedIcon);
   }
   function blocked(p) { return p.disabled || p.daybreak?.isSaving || p.daybreak?.disabled || p.menuFooter != null; }
-  const priceLabels = new WeakMap();
+  let copy, priceLabels = new WeakMap();
   const currencyNumber = new Intl.NumberFormat('en-US',{maximumFractionDigits:12});
   function priceInfo(id) {
     const price = prices.find(row=>row.modelName.toLowerCase()===id.toLowerCase()) || prices.find(row=>row.modelName==='*');
-    if (!price) return '未配置定价';
+    if (!price) return copy.noPrice;
     if (priceLabels.has(price)) return priceLabels.get(price);
     const amount = n => '$' + currencyNumber.format(n);
-    const label = (price.modelName === '*' ? '默认 · ' : '') + '输入 ' + amount(price.inputPerMillion) + ' · 缓存 ' +
-      amount(price.cachedInputPerMillion) + ' · 输出 ' + amount(price.outputPerMillion) + ' / 1M';
+    const label = (price.modelName === '*' ? copy.defaultPrice + ' · ' : '') +
+      `${copy.input} ${amount(price.inputPerMillion)} · ${copy.cachedInput} ${amount(price.cachedInputPerMillion)} · ${copy.output} ${amount(price.outputPerMillion)} / 1M`;
     priceLabels.set(price,label);return label;
   }
   function tag(name, cls, value) {
@@ -567,11 +585,32 @@ function installModelSelector(version, config, artwork) {
     const caption=tag('span','galaxy-ms-caption',family);
     b.append(icon,caption); nav.append(b);
   }
+  const otherCaption = nav.lastElementChild.lastElementChild;
+  function syncLanguage() {
+    // Codex publishes its resolved language, including overrides, on the document.
+    const locale = document.documentElement.lang.trim() || navigator.language || '';
+    const language = /^zh(?:[-_]|$)/i.test(locale) ? 'zh' : 'en';
+    if (copy === messages[language]) return;
+    copy = messages[language];
+    priceLabels = new WeakMap();
+    signature = listSignature = '';
+    panel.lang = language === 'zh' ? 'zh-Hans' : 'en';
+    panel.setAttribute('aria-label',copy.selectModel);
+    closeButton.setAttribute('aria-label',copy.close);
+    closeButton.title=copy.closeTitle;
+    nav.setAttribute('aria-label',copy.families);
+    list.setAttribute('aria-label',copy.models);
+    segments.setAttribute('aria-label',copy.speedMode);
+    range.setAttribute('aria-label',copy.reasoningEffort);
+    speedRow.firstElementChild.textContent=copy.speed;
+    effortRow.firstElementChild.textContent=copy.reasoning;
+    otherCaption.textContent=copy.other;
+  }
   function applyArtwork(images) {
     // Parse the HD URLs once on the five persistent icons. Family color changes
     // then inherit only small values instead of resolving megabytes of CSS tokens.
     for (const b of nav.children) {
-      const key=b.dataset.family.toLowerCase(), cluster=key==='其他';
+      const key=b.dataset.family.toLowerCase(), cluster=b.dataset.family===otherFamily;
       const url='url("'+images[cluster ? 'astra' : key]+'")';
       b.firstElementChild.style.backgroundImage=cluster ? [url,url,url].join(',') : url;
     }
@@ -644,7 +683,7 @@ function installModelSelector(version, config, artwork) {
     const visible=[];
     for (const b of nav.children) {
       const family=b.dataset.family;
-      b.hidden=family==='其他' && !present.has(family);
+      b.hidden=family===otherFamily && !present.has(family);
       if(b.hidden)delete b.dataset.slot;else visible.push(b);
       b.setAttribute('aria-pressed',String(!b.hidden && family===modelFamily));
       b.disabled=!present.has(family);
@@ -658,14 +697,14 @@ function installModelSelector(version, config, artwork) {
       list.replaceChildren(...visibleRows.map(m => {
         const b=button('modelId',m.id,null,false,m.disabled);
         const text=tag('span'), price=tag('span','galaxy-ms-price',m.price);
-        price.title='美元 / 百万 Token（输入、缓存输入、输出基础价）';
+        price.title=copy.priceTitle;
         text.append(tag('span','galaxy-ms-name',m.name),price);
         const check=tag('span','galaxy-ms-check','');
         check.setAttribute('aria-hidden','true'); b.append(check,text);
         if (m.window > 0) {
           const ctx=tag('span','galaxy-ms-window',m.window>=1000 ? Number((m.window/1000).toFixed(1))+'K' : m.window);
-          ctx.append(tag('small','',' 上下文'));
-          ctx.title='上下文窗口 · '+m.window.toLocaleString()+' tokens'; b.append(ctx);
+          ctx.append(tag('small','',` ${copy.context}`));
+          ctx.title=`${copy.contextWindow} · ${m.window.toLocaleString(panel.lang)} tokens`; b.append(ctx);
         }
         return b;
       }));
@@ -680,17 +719,17 @@ function installModelSelector(version, config, artwork) {
     }
     speedRow.hidden = !tiers.length;
     speedRow.setAttribute('aria-busy',String(tierBusy));
-    speedRow.title=tierBusy ? '正在与 Codex 同步速度档位' : '';
+    speedRow.title=tierBusy ? copy.syncingSpeed : '';
     syncButtons(segments,'tier',tiers.map(t=>[t.value ?? '',speedName(t)]),tier,tierLocked);
     for (const b of segments.children) b.toggleAttribute('data-tier-pending',Boolean(manual && tierBusy && tierID(b.dataset.tier || null)===op.manualTier));
     currentEfforts=levels;
-    range.closest('.galaxy-ms-effort').hidden=!levels.length;
+    effortRow.hidden=!levels.length;
     range.max=String(Math.max(0,levels.length-1));
     range.value=String(Math.max(0,levels.indexOf(effort)));
     paintRange();
     range.disabled=effortLocked || levels.length<2;
     range.style.setProperty('--galaxy-ms-step-width',100/Math.max(1,levels.length)+'%');
-    syncButtons(ticks,'effort',levels.map(e=>[e,effortNames[e] || e]),levels[range.value],effortLocked);
+    syncButtons(ticks,'effort',levels.map(e=>[e,copy.efforts[e] || e]),levels[range.value],effortLocked);
     if (focus && !focus.isConnected && focusKey) {
       [...panel.querySelectorAll('button')].find(b=>b.dataset[focusKey[0]]===focusKey[1] && !b.disabled)?.focus({preventScroll:true});
     }
@@ -828,6 +867,7 @@ function installModelSelector(version, config, artwork) {
   }
   function refresh() {
     if (state.disposed) return;
+    syncLanguage();
     const root=activeRoot();
     if (pending && (pending.page!==root || pending.session!==sessionKey())) clearPending();
     const node=anchor?.isConnected && root.contains(anchor) && anchor.matches(selector) ? anchor : root.querySelector(selector);
@@ -847,7 +887,7 @@ function installModelSelector(version, config, artwork) {
     if (anchor.dataset.galaxyMsLabel!==info.label) anchor.dataset.galaxyMsLabel=info.label;
     if (anchor.dataset.galaxyMsFamily!==info.family) anchor.dataset.galaxyMsFamily=info.family;
     showSpeed(p.selectedServiceTier);
-    const label='选择模型 · '+(m.displayName || m.model)+
+    const label=copy.selectModel+' · '+(m.displayName || m.model)+
       (p.selectedServiceTier===undefined ? '' : ' · '+speedName({value:p.selectedServiceTier}));
     if (anchor.getAttribute('aria-label')!==label) {
       if (anchor.getAttribute('aria-label')!==managedLabel) savedLabel=anchor.getAttribute('aria-label');
@@ -864,6 +904,7 @@ function installModelSelector(version, config, artwork) {
     if (!frame && !state.disposed) frame=requestAnimationFrame(()=>{frame=0;refresh();});
   }
   const nativeChanges=new MutationObserver(schedule);
+  const languageChanges=new MutationObserver(schedule);
   function open(pointer=false) {
     refresh();
     const p=nativeProps(anchor);
@@ -966,7 +1007,7 @@ function installModelSelector(version, config, artwork) {
   function paintRange() {
     const total=Math.max(1,currentEfforts.length-1);
     range.style.setProperty('--galaxy-ms-fill',100 * Number(range.value)/total+'%');
-    range.setAttribute('aria-valuetext',effortNames[currentEfforts[range.value]] || currentEfforts[range.value] || '');
+    range.setAttribute('aria-valuetext',copy.efforts[currentEfforts[range.value]] || currentEfforts[range.value] || '');
   }
   listen(range,'input',paintRange);
   function hit(e) {
@@ -996,6 +1037,7 @@ function installModelSelector(version, config, artwork) {
     }
   },true);
   listen(window,'resize',orbit.place);
+  listen(window,'languagechange',schedule);
   listen(document,'scroll',e=>{if(panel.isConnected && !panel.contains(e.target))orbit.place();},true);
   const mutations=new MutationObserver(records=>{
     if (!anchor?.isConnected) {
@@ -1009,11 +1051,12 @@ function installModelSelector(version, config, artwork) {
     setMetadata(next){windows=next.windows;prices=next.prices;schedule();},
     dispose(){
       this.disposed=true;clearPending();cancelAnimationFrame(frame);lifetime.abort();mutations.disconnect();
-      nativeChanges.disconnect();close();spin.dispose();undecorate();style.remove();anchor=null;
+      languageChanges.disconnect();nativeChanges.disconnect();close();spin.dispose();undecorate();style.remove();anchor=null;
       if(window[GLOBAL]===this)delete window[GLOBAL];
     }
   };
   mutations.observe(document.documentElement,{childList:true,subtree:true,attributes:true,
     attributeFilter:['data-app-shell-active-page','data-above-composer-conversation-id','data-request-user-input-auto-resolution-conversation-id']});
+  languageChanges.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   refresh();
 }
