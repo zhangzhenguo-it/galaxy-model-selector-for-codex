@@ -2,7 +2,7 @@
 
 English | [简体中文](./README.zh-CN.md)
 
-Turn the Codex desktop model button into an interactive orbit. Select the Sun, starburst, Earth, or Moon to switch to the Sol, Astra, Terra, or Luna family. The panel shows model names, reference prices, and context windows in light and dark themes.
+Turn the Codex desktop model button into an interactive orbit. Select the Sun, galaxy, Earth, or Moon to switch to the Sol, Astra, Terra, or Luna family. The panel shows model names, reference prices, and context windows in light and dark themes.
 
 The selector follows the Codex interface language. Selecting Chinese manually or detecting it automatically shows Simplified Chinese. All other languages use English. Changes apply while the panel is open.
 
@@ -41,7 +41,7 @@ node launch.mjs
 
 ## Using the selector
 
-- **Hover over a celestial body.** The Sun, Earth, and Moon enlarge and rotate. Moving the pointer away pauses the rotation, and hovering again resumes it from the same angle. The Astra starburst enlarges and shimmers. With Reduce Motion enabled, hovering only enlarges the artwork.
+- **Hover over a celestial body.** The Sun, Earth, and Moon enlarge and rotate. Astra enlarges by 16% as its spiral arms turn in the plane of the inclined disk. Moving the pointer away pauses the rotation. Hover again to resume from the same angle. With Reduce Motion enabled, hovering only enlarges the artwork.
 - **Switch families.** Click a celestial body, drag the orbit sideways, or focus a family button and use the arrow keys. Switching selects the highest available version in the new family. Click a specific model to choose it. Reopening the panel retains your selection.
 - **Adjust speed and reasoning effort.** Speed follows the native Codex menu when you change models. Select a speed or reasoning level from the options the client makes available.
 - **Inspect model information.** Each row shows reference prices for input, cached input, and output, plus the context window when known. The Other family appears when the client has a visible model outside the named families.

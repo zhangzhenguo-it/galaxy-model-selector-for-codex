@@ -2,7 +2,7 @@
 import { thumbnails, full } from './artwork.mjs';
 import {createGlobeSpin} from './globe-spin.mjs';
 
-export const VERSION = '1.1.21';
+export const VERSION = '1.1.23';
 
 export function isChatPage(href) {
   try {
@@ -70,20 +70,31 @@ button[data-galaxy-ms-label]::after{content:attr(data-galaxy-ms-label);color:var
   --galaxy-track:#ff8357;--galaxy-rail-near:#ffb285;
 }
 #galaxy-model-selector[data-family=Astra],#galaxy-model-selector[data-family=Other]{--galaxy-track:#aa6bf5;--galaxy-halo:172 108 248}
+#galaxy-model-selector[data-family=Astra]{--galaxy-ms-star-glow:transparent}
 #galaxy-model-selector[data-family=Terra]{--galaxy-track:#5fa8e9;--galaxy-ms-accent:#1c6db1;--galaxy-halo:87 156 245}
 #galaxy-model-selector[data-family=Luna]{--galaxy-track:#a7a4bd;--galaxy-ms-accent:#69677f;--galaxy-halo:184 179 218}
 :root:is([data-theme="dark"],.dark,.dark-mode) #galaxy-model-selector{
   --galaxy-ms-accent:color-mix(in srgb,var(--galaxy-track) 78%,white);--galaxy-ms-on-accent:rgb(var(--galaxy-ms-surface));
 }
 #galaxy-model-selector,#galaxy-model-selector *{box-sizing:border-box}
-#galaxy-model-selector .galaxy-ms-mist{position:absolute;inset:0;pointer-events:none;
+#galaxy-model-selector::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
   background:
-   radial-gradient(ellipse 50% 32% at 68% 62%,rgb(var(--galaxy-ms-surface)/.98) 21%,rgb(var(--galaxy-ms-surface)/.94) 53%,transparent 100%),
-   radial-gradient(ellipse 29% 31% at 19% 59%,rgb(var(--galaxy-ms-surface)/.84) 20%,transparent 88%),
-   radial-gradient(ellipse 28% 28% at 19% 58%,rgb(var(--galaxy-halo)/.21),transparent 93%),
-   radial-gradient(ellipse 71% 39% at 54% 47%,rgb(var(--galaxy-ms-haze)/.64) 10%,rgb(var(--galaxy-ms-surface)/.90) 63%,transparent 100%),
-   radial-gradient(ellipse 76% 19% at 50% 93%,rgb(var(--galaxy-ms-surface)/.98) 28%,rgb(var(--galaxy-ms-surface)/.80) 67%,transparent 100%);
+    radial-gradient(ellipse 50% 32% at 68% 62%,rgb(var(--galaxy-ms-surface)/.98) 21%,rgb(var(--galaxy-ms-surface)/.94) 53%,transparent 100%),
+    radial-gradient(ellipse 29% 31% at 19% 59%,rgb(var(--galaxy-ms-surface)/.84) 20%,transparent 88%),
+    radial-gradient(ellipse 28% 28% at 19% 58%,var(--galaxy-ms-star-glow,rgb(var(--galaxy-halo)/.21)),transparent 93%),
+    radial-gradient(ellipse 71% 39% at 54% 47%,rgb(var(--galaxy-ms-haze)/.64) 10%,rgb(var(--galaxy-ms-surface)/.90) 63%,transparent 100%),
+    radial-gradient(ellipse 76% 19% at 50% 93%,rgb(var(--galaxy-ms-surface)/.98) 28%,rgb(var(--galaxy-ms-surface)/.80) 67%,transparent 100%);
 }
+/* A transparent seam at row 460 lets the two halves sit at opposite edges of a tall panel. */
+#galaxy-model-selector .galaxy-ms-star-field{
+  display:none;
+  --field-width:min(100cqw,calc(100cqh * 2002 / 786));
+  position:absolute;inset:0;width:var(--field-width);margin-inline:auto;pointer-events:none;
+  border:0 solid transparent;border-image-slice:460 0 326 0;
+  border-image-width:calc(var(--field-width) * 460 / 2002) 0 calc(var(--field-width) * 326 / 2002) 0;
+}
+:root:is([data-theme="dark"],.electron-dark,.dark,.dark-mode):not([data-theme="light"]) #galaxy-model-selector .galaxy-ms-star-field{display:block;filter:brightness(1.3)}
 #galaxy-model-selector button{appearance:none;cursor:pointer;background:none;border:0;padding:0;color:inherit;font:inherit;touch-action:manipulation}
 #galaxy-model-selector button:disabled{cursor:default;opacity:.47}
 #galaxy-model-selector :is(button,input):focus-visible{outline:2px solid var(--galaxy-ms-accent);outline-offset:2px;border-radius:6px}
@@ -113,22 +124,49 @@ button[data-galaxy-ms-label]::after{content:attr(data-galaxy-ms-label);color:var
 #galaxy-model-selector[data-family=Sol] [data-slot="0"]::before{border-color:#fffaf6;box-shadow:0 0 0 1px #ff926c,0 0 5px #ff8d67,inset 0 0 4px #ff9e7d}
 #galaxy-model-selector [data-celestial]{display:block;position:absolute;inset:0;transition:transform .18s ease-out;pointer-events:none}
 #galaxy-model-selector[data-hd=true] [data-celestial]{background-position:center;background-size:contain;background-repeat:no-repeat}
-#galaxy-model-selector [data-slot="0"]{background:radial-gradient(ellipse closest-side,rgb(var(--galaxy-halo)/.27) 44%,rgb(var(--galaxy-halo)/.16) 72%,transparent 102%)}
-#galaxy-model-selector[data-hd=true] [data-celestial=Other]{background-position:10% 79%,64% 15%,100% 79%;background-size:38% auto,48% auto,31% auto}
-#galaxy-model-selector nav button:enabled:hover [data-celestial]{transform:translateY(-3%) scale(1.06)}
-@media (any-hover:hover) and (prefers-reduced-motion:no-preference){
-  #galaxy-model-selector nav button:enabled:hover [data-celestial=Astra]::after{
-    content:"";position:absolute;inset:0;pointer-events:none;background:inherit;
-    filter:brightness(1.35) drop-shadow(0 0 3px #bb92ff);animation:galaxy-astra-twinkle 2.8s ease-in-out infinite
+#galaxy-model-selector [data-slot="0"]:not([data-family=Astra]){background:radial-gradient(ellipse closest-side,rgb(var(--galaxy-halo)/.27) 44%,rgb(var(--galaxy-halo)/.16) 72%,transparent 102%)}
+/* Distant objects sit behind the moving disk, in the gaps above and below its arms. */
+:root:is([data-theme="dark"],.electron-dark,.dark,.dark-mode):not([data-theme="light"]) #galaxy-model-selector [data-family=Astra][data-slot="0"]{
+  --galaxy-ms-starlight:206 224 251;
+  --galaxy-ms-stardust:238 199 161;
+  --galaxy-ms-star:radial-gradient(closest-side,rgb(var(--galaxy-ms-starlight)/.85) 12%,rgb(var(--galaxy-ms-starlight)/.45) 47%,transparent);
+  background:
+    var(--galaxy-ms-star) 4% 45% / 2.8px 2.8px,
+    var(--galaxy-ms-star) 46% 15% / 3.6px 3.6px,
+    var(--galaxy-ms-star) 70% 81% / 2.4px 2.4px,
+    var(--galaxy-ms-outer-stars,none);
+  background-repeat:no-repeat;
+}
+:root:is([data-theme="dark"],.electron-dark,.dark,.dark-mode):not([data-theme="light"]) #galaxy-model-selector [data-family=Astra][data-slot="0"]::after{
+  content:"";position:absolute;z-index:-1;pointer-events:none;left:12%;top:21%;
+  width:clamp(11px,10%,30px);aspect-ratio:1;transform:rotate(65deg);opacity:.64;
+  background:var(--galaxy-ms-art) 25% center / 500% 100% no-repeat;
+}
+@container (min-width:640px) and (min-height:395px){
+  #galaxy-model-selector [data-family=Astra][data-slot="0"]{
+    --galaxy-ms-outer-stars:
+      radial-gradient(ellipse closest-side,rgb(var(--galaxy-ms-stardust)/.83) 6%,rgb(var(--galaxy-ms-stardust)/.42) 28%,rgb(var(--galaxy-ms-stardust)/.16) 55%,transparent) 87% 69% / 6% 2.5%,
+      var(--galaxy-ms-star) 9% 33% / 1.8px 1.8px,
+      var(--galaxy-ms-star) 29% 9% / 2.2px 2.2px,
+      var(--galaxy-ms-star) 62% 20% / 1.8px 1.8px,
+      var(--galaxy-ms-star) 95% 58% / 2.5px 2.5px,
+      var(--galaxy-ms-star) 56% 74% / 2px 2px;
   }
 }
-@keyframes galaxy-astra-twinkle{
-  0%,100%{opacity:0} 32%{opacity:.9} 58%{opacity:.13} 74%{opacity:.52}
-}
+#galaxy-model-selector [data-celestial]{--galaxy-ms-hover-scale:1.06}
+#galaxy-model-selector [data-celestial=Astra]{--galaxy-ms-hover-scale:1.16}
+#galaxy-model-selector[data-hd=true] [data-celestial=Astra]:has(> [data-globe-surface]){background-size:0 0}
+#galaxy-model-selector nav button:enabled:hover [data-celestial]{transform:translateY(-3%) scale(var(--galaxy-ms-hover-scale))}
 #galaxy-model-selector [data-globe-surface]{display:block;width:100%;height:100%;object-fit:contain;object-position:center;pointer-events:none;opacity:1}
 #galaxy-model-selector .galaxy-ms-caption{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:clamp(13px,1.4cqw,21px);font-weight:620;
   text-shadow:0 1px 5px rgb(var(--galaxy-ms-surface)),0 0 12px rgb(var(--galaxy-ms-surface));white-space:nowrap}
 #galaxy-model-selector [data-slot="0"] [data-celestial]{inset:5% -5% -5%}
+/* Let the inclined disk span the foreground. The narrow two-column orbit needs the standard fit. */
+@container (height > 260px) or (width >= 640px){
+  #galaxy-model-selector [data-slot="0"] [data-celestial=Astra]{
+    inset:51% auto auto 50%;translate:-50% -50%;width:min(140%,30cqw);aspect-ratio:1;
+  }
+}
 #galaxy-model-selector [data-slot="0"] .galaxy-ms-caption{font-size:clamp(17px,2.1cqw,32px);font-weight:680}
 #galaxy-model-selector [data-slot="0"] .galaxy-ms-caption::after{content:"";display:block;margin:2px auto;width:80%;height:2px;background:var(--galaxy-track);border-radius:100%;box-shadow:0 0 6px var(--galaxy-track)}
 #galaxy-model-selector[data-family=Sol] [data-slot="0"] .galaxy-ms-caption::after{background:#fffaf6;box-shadow:0 0 0 1px var(--galaxy-track),0 0 6px var(--galaxy-track)}
@@ -175,7 +213,9 @@ button[data-galaxy-ms-label]::after{content:attr(data-galaxy-ms-label);color:var
 #galaxy-model-selector .galaxy-ms-ticks [aria-pressed=true]{color:var(--galaxy-ms-active);font-weight:650}
 #galaxy-model-selector [hidden]{display:none!important}
 @container (max-width:639px) or (max-height:394px){
-  #galaxy-model-selector .galaxy-ms-mist{background:radial-gradient(ellipse 89% 70% at 52% 57%,rgb(var(--galaxy-ms-surface)/.99) 34%,rgb(var(--galaxy-ms-surface)/.91) 71%,transparent 100%)}
+  #galaxy-model-selector::before{background:
+    radial-gradient(ellipse 71% 39% at 54% 27%,rgb(var(--galaxy-ms-haze)/.32),transparent 100%),
+    radial-gradient(ellipse 89% 70% at 52% 57%,rgb(var(--galaxy-ms-surface)/.99) 34%,rgb(var(--galaxy-ms-surface)/.91) 71%,transparent 100%)}
   #galaxy-model-selector .galaxy-ms-stage{position:relative;inset:auto;grid-row:1;min-height:0;margin:2% 0 6px}
   #galaxy-model-selector .galaxy-ms-links{display:none}
   #galaxy-model-selector .galaxy-ms-orbits,#galaxy-model-selector nav{height:50%}
@@ -410,7 +450,7 @@ function installModelSelector(version, config, artwork) {
   panel.id = 'galaxy-model-selector';
   panel.setAttribute('role','dialog');
   panel.setAttribute('data-codex-escape-boundary','');
-  panel.innerHTML = `<div class="galaxy-ms-mist" aria-hidden="true"></div>
+  panel.innerHTML = `<div class="galaxy-ms-star-field" aria-hidden="true"></div>
     <button type="button" class="galaxy-ms-close">×</button>
     <div class="galaxy-ms-stage"><nav></nav><div class="galaxy-ms-models" role="group"></div></div>
     <div class="galaxy-ms-controls"><div class="galaxy-ms-setting" data-speed><span></span><div class="galaxy-ms-segments" role="group"></div></div>
@@ -610,10 +650,11 @@ function installModelSelector(version, config, artwork) {
     // Parse the HD URLs once on the five persistent icons. Family color changes
     // then inherit only small values instead of resolving megabytes of CSS tokens.
     for (const b of nav.children) {
-      const key=b.dataset.family.toLowerCase(), cluster=b.dataset.family===otherFamily;
-      const url='url("'+images[cluster ? 'astra' : key]+'")';
-      b.firstElementChild.style.backgroundImage=cluster ? [url,url,url].join(',') : url;
+      const key=b.dataset.family.toLowerCase();
+      b.firstElementChild.style.backgroundImage='url("'+images[key]+'")';
     }
+    if (typeof images.starField==='string' && images.starField.startsWith('data:image/webp;base64,'))
+      panel.querySelector('.galaxy-ms-star-field').style.borderImageSource='url("'+images.starField+'")';
     panel.dataset.hd='true';spin.setArtwork(images);
   }
   function displayModel(p, choices) {

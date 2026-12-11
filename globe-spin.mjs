@@ -1,18 +1,19 @@
-// One live renderer. The original HD portrait is the visible hemisphere and
-// the unchanged background supplies the silhouette and solar corona.
+// One live renderer shared by the globes and the inclined galaxy.
 function createGlobeSpin(nav, listen, requestMap) {
   const portraitSide = 1254;
   const bodies = {
     // Disk bounds in the original 1254 px photographs, camera latitude,
     // projected pole angle, central longitude and seconds per display rotation.
-    Sol:   {disk:[614,634,465,461], latitude:5, tilt:-7, longitude:0, period:31},
-    Terra: {disk:[625,634,514,519], latitude:22, tilt:-13, longitude:-9, period:24},
-    Luna:  {disk:[623,627,499,503], latitude:4, tilt:-7, longitude:0, period:38}
+    Sol:   {type:0, disk:[614,634,465,461], latitude:5, tilt:-7, longitude:0, period:31},
+    Terra: {type:1, map:'terraMap', disk:[625,634,514,519], latitude:22, tilt:-13, longitude:-9, period:24},
+    Luna:  {type:2, map:'lunaMap', disk:[623,627,499,503], latitude:4, tilt:-7, longitude:0, period:38},
+    Astra: {type:3, period:32}
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const requested = new Set(), phases = new Map();
   let artwork, active, hoverReady = false, hoverTimer = 0, generation = 0, frame = 0, viewportSize = 1;
-  let canvas, gpu, unavailable = false, textures = [], resident, drawnAngle = 0;
+  let canvas, gpu, unavailable = false, textures = [], resident, drawnAngle = 0, hoverScale = 1;
+  let textureSide = portraitSide;
   const resize = new ResizeObserver(entries => {
     const entry = entries[0];
     if (entry && entry.target === active?.firstElementChild)
@@ -22,7 +23,7 @@ function createGlobeSpin(nav, listen, requestMap) {
   function setSize(width, height) {
     // Both layers fit the square artwork to the shorter side of the icon.
     const side = Math.min(width, height);
-    viewportSize = Math.max(1, Math.min(portraitSide, Math.ceil(side * 1.06 * devicePixelRatio)));
+    viewportSize = Math.max(1, Math.min(textureSide, Math.ceil(side * hoverScale * devicePixelRatio)));
   }
 
   function createRenderer() {
@@ -90,7 +91,35 @@ function createGlobeSpin(nav, listen, requestMap) {
       float light(vec3 p) {
         return bodyType==0 ? 1.0 : .76+.24*max(dot(p,vec3(-.48,.37,.795)),0.0);
       }
+      vec4 galaxySurface() {
+        // Deproject the photographed ellipse into its own plane, turn it, then
+        // project back. The axis stays fixed while star clouds orbit the nucleus.
+        const vec2 major = normalize(vec2(0.9001,-0.4357));
+        const vec2 minor = vec2(-major.y,major.x);
+        const float flattening = 0.284;
+        vec2 offset = uv - 0.5;
+        vec2 plane = vec2(dot(offset,major),dot(offset,minor)/flattening);
+        float c = cos(angle), s = sin(angle);
+        vec2 from = mat2(c,-s,s,c)*plane;
+        vec2 source = 0.5 + major*from.x + minor*(from.y*flattening);
+        vec4 stars = texture(portrait,source);
+        // Transfer the broad lighting of the near-side dust to the turning
+        // clouds. At quarter turn the foreshortened texture alone would drag
+        // the dust lane across the nucleus and stretch bright stars into lines.
+        vec4 rest = texture(portrait,uv);
+        vec4 fromHaze = textureLod(portrait,source,4.0);
+        vec4 hereHaze = textureLod(portrait,uv,4.0);
+        float inclination = abs(s);
+        vec3 gain = clamp((hereHaze.rgb+0.05)/(fromHaze.rgb+0.05),0.3,3.0);
+        stars.rgb *= mix(vec3(1.0),gain,0.82*inclination);
+        float core = 1.0-smoothstep(0.025,0.19,length(plane));
+        float lane = (1.0-smoothstep(0.0,0.085,abs(plane.y)))
+                   * (1.0-smoothstep(0.08,0.34,abs(plane.x)));
+        vec4 color = mix(stars,rest,max(max(core,lane),0.22*inclination));
+        return vec4(color.rgb/max(color.a,0.0001),color.a);
+      }
       void main() {
+        if(bodyType==3){pixel=galaxySurface();return;}
         vec2 xy=(uv-disk.xy)/disk.zw*vec2(1.0,-1.0);
         float rr=dot(xy,xy);
         if(rr>=1.0){pixel=vec4(0);return;}
@@ -123,7 +152,9 @@ function createGlobeSpin(nav, listen, requestMap) {
     }
     gl.uniform1i(u.portrait,0);gl.uniform1i(u.world,1);
     listen(canvas, 'webglcontextlost', () => { unavailable = true; stop(false); canvas.remove(); });
-    return {gl,program,u};
+    const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
+    const diskFilter = anisotropy ? Math.min(8,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
+    return {gl,program,u,anisotropy,diskFilter};
   }
 
   function clearTexture() {
@@ -168,11 +199,11 @@ function createGlobeSpin(nav, listen, requestMap) {
   // resolution; scaling the satellite's last frame cannot recover its detail.
   function freezePose() {
     if (!canvas.parentNode || !resident || gpu.gl.isContextLost()) return;
-    drawAt(portraitSide,drawnAngle);
+    drawAt(textureSide,drawnAngle);
     const still=document.createElement('canvas');
     still.setAttribute('aria-hidden','true');
     still.dataset.globeSurface='';still.dataset.globeFrozen='';
-    still.width=still.height=portraitSide;
+    still.width=still.height=textureSide;
     const ctx=still.getContext('2d');
     if(!ctx)return; // The live canvas already holds the sharp frame.
     ctx.drawImage(canvas,0,0);
@@ -185,7 +216,7 @@ function createGlobeSpin(nav, listen, requestMap) {
     const family = button.dataset.family, key = family.toLowerCase();
     const body = bodies[family], icon = button.firstElementChild;
     if (!artwork?.[key]) return;
-    if (family !== 'Sol' && !artwork[key+'Map']) {
+    if (body.map && !artwork[body.map]) {
       if (requestMap && !requested.has(key)) {
         requested.add(key);
         requestMap(key);
@@ -197,19 +228,27 @@ function createGlobeSpin(nav, listen, requestMap) {
       const {gl,u} = gpu;
       if (resident !== family) {
         const [face,map] = await Promise.all([decode(artwork[key]),
-          family==='Sol' ? null : decode(artwork[key+'Map'])]);
+          body.map ? decode(artwork[body.map]) : null]);
         if (token !== generation) return;
         clearTexture();
+        textureSide = Math.max(portraitSide,face.naturalWidth);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,family==='Astra');
         const photo=upload(face,0,false);
+        // At quarter turn the inclined disk samples a long, narrow footprint.
+        if (family==='Astra' && gpu.anisotropy)
+          gl.texParameterf(gl.TEXTURE_2D,gpu.anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,gpu.diskFilter);
         if(map)upload(map,1,true);
         else {gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,photo);}
         resident = family;
       }
-      const rad = Math.PI/180, lat = body.latitude*rad, tilt = body.tilt*rad;
-      gl.uniform3f(u.pole,Math.sin(tilt)*Math.cos(lat),Math.cos(tilt)*Math.cos(lat),Math.sin(lat));
-      gl.uniform4fv(u.disk, body.disk.map(v=>v/portraitSide));
-      gl.uniform1i(u.bodyType, family === 'Sol' ? 0 : family === 'Terra' ? 1 : 2);
-      gl.uniform1f(u.meridian,body.longitude*rad);
+      gl.uniform1i(u.bodyType,body.type);
+      if (body.disk) {
+        const rad = Math.PI/180, lat = body.latitude*rad, tilt = body.tilt*rad;
+        gl.uniform3f(u.pole,Math.sin(tilt)*Math.cos(lat),Math.cos(tilt)*Math.cos(lat),Math.sin(lat));
+        gl.uniform4fv(u.disk,body.disk.map(v=>v/portraitSide));
+        gl.uniform1f(u.meridian,body.longitude*rad);
+      }
+      hoverScale = parseFloat(getComputedStyle(icon).getPropertyValue('--galaxy-ms-hover-scale')) || 1;
       setSize(icon.clientWidth, icon.clientHeight);
       resize.observe(icon);
       const start = performance.now(), origin=phases.get(family) || 0;

@@ -9,7 +9,7 @@ Node.js launches the desktop client, reads local configuration, and sends a page
 | `launch-macos.command`, `launch-windows.cmd` | Change to the script directory and run the Node launcher. |
 | `launch.mjs` | Locate the desktop app, validate prices, send the selector to main pages available at startup, and exit after confirmation. |
 | `selector.mjs` | Match eligible pages and provide the orbit, CSS, model list, and controls. |
-| `artwork.mjs` | Bundle the thumbnail strip and four high-resolution WebP images for offline use. |
+| `artwork.mjs` | Bundle the thumbnail strip, the five family portraits, and the transparent star field as WebP images for offline use. |
 | `globe-spin.mjs`, [`surfaces/`](./surfaces/README.md) | Render the rotating surfaces on hover. The launcher sends the surface maps with the selector. The renderer releases textures when the panel closes. |
 | `prices.json` | Editable reference prices read at launch. |
 
