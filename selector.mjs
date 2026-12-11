@@ -2,7 +2,7 @@
 import { thumbnails, full } from './artwork.mjs';
 import {createGlobeSpin} from './globe-spin.mjs';
 
-export const VERSION = '1.1.23';
+export const VERSION = '1.1.24';
 
 export function isChatPage(href) {
   try {
@@ -41,7 +41,7 @@ const CSS = String.raw`:root {
 [data-galaxy-ms-family=Astra],[data-celestial=Astra]{--galaxy-ms-pos:25%}
 [data-galaxy-ms-family=Terra],[data-celestial=Terra]{--galaxy-ms-pos:50%}
 [data-galaxy-ms-family=Luna],[data-celestial=Luna]{--galaxy-ms-pos:75%}
-button[data-galaxy-ms-label] > :not([data-galaxy-ms-speed-icon]){display:none!important}
+button[data-galaxy-ms-label] > :not([data-galaxy-ms-speed-icon],[data-galaxy-ms-effort]){display:none!important}
 button[data-galaxy-ms-label]{display:inline-flex;gap:4px;align-items:center;max-width:100%}
 button[data-galaxy-ms-label]:focus-visible{box-shadow:none}
 button[data-galaxy-ms-label]:focus-visible::after{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
@@ -53,6 +53,10 @@ button[data-galaxy-ms-label]::before{content:"";display:inline-block;width:18px;
 button[data-galaxy-ms-label][data-galaxy-ms-family="Astra"]::before{transform:scale(1.4)}
 :root:is([data-theme="dark"],.electron-dark,.dark,.dark-mode):not([data-theme="light"]) button[data-galaxy-ms-label][data-galaxy-ms-family="Astra"]::before{margin-inline:5px;transform:scale(1.85)}
 button[data-galaxy-ms-label]::after{content:attr(data-galaxy-ms-label);color:var(--color-token-text-primary,var(--galaxy-ms-ink));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button[data-galaxy-ms-label] > [data-galaxy-ms-effort]{display:inline-flex;order:1;flex:none;gap:4px;white-space:nowrap;pointer-events:none;color:var(--color-text-tertiary,inherit)}
+button[data-galaxy-ms-label][data-selected-reasoning-effort="ultra"] > [data-galaxy-ms-effort]{color:var(--color-chart-purple,inherit)}
+button[data-galaxy-ms-label][data-selected-reasoning-effort="persistent"] > [data-galaxy-ms-effort]{color:var(--color-text-persistent,inherit)}
+button[data-galaxy-ms-label] > [data-galaxy-ms-effort]::before{content:"·";color:var(--color-text-tertiary,inherit)}
 #galaxy-model-selector{
   position:fixed;display:grid;grid-template-rows:minmax(0,1fr) auto;z-index:2147482500;overflow:hidden;isolation:isolate;container-type:size;
   color:var(--galaxy-ms-ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
@@ -433,7 +437,7 @@ function installModelSelector(version, config, artwork) {
       selectModel:'选择模型', close:'关闭星轨', closeTitle:'关闭 (Esc)', families:'模型系列', models:'可用模型', other:'其他',
       speed:'速度', speedMode:'速度模式', reasoning:'推理强度', reasoningEffort:'推理强度', syncingSpeed:'正在与 Codex 同步速度档位',
       speeds:{standard:'标准', priority:'快速', ultrafast:'极速'},
-      efforts:{none:'无', minimal:'最低', low:'低', medium:'中', high:'高', xhigh:'极高', max:'最高', ultra:'Ultra'},
+      efforts:{none:'无', minimal:'最低', low:'低', medium:'中', high:'高', xhigh:'极高', max:'最高', ultra:'Ultra', persistent:'持续'},
       noPrice:'未配置定价', defaultPrice:'默认', input:'输入', cachedInput:'缓存', output:'输出',
       priceTitle:'美元 / 百万 Token（输入、缓存输入、输出基础价）', context:'上下文', contextWindow:'上下文窗口'
     },
@@ -441,7 +445,7 @@ function installModelSelector(version, config, artwork) {
       selectModel:'Select model', close:'Close model selector', closeTitle:'Close (Esc)', families:'Model families', models:'Available models', other:'Other',
       speed:'Speed', speedMode:'Speed mode', reasoning:'Reasoning', reasoningEffort:'Reasoning effort', syncingSpeed:'Syncing speed with Codex',
       speeds:{standard:'Standard', priority:'Fast', ultrafast:'Ultrafast'},
-      efforts:{none:'None', minimal:'Minimal', low:'Low', medium:'Medium', high:'High', xhigh:'XHigh', max:'Max', ultra:'Ultra'},
+      efforts:{none:'None', minimal:'Minimal', low:'Low', medium:'Medium', high:'High', xhigh:'XHigh', max:'Max', ultra:'Ultra', persistent:'Persistent'},
       noPrice:'No pricing configured', defaultPrice:'Default', input:'Input', cachedInput:'Cached', output:'Output',
       priceTitle:'Base prices in USD per million tokens (input, cached input, output)', context:'Context', contextWindow:'Context window'
     }
@@ -549,6 +553,14 @@ function installModelSelector(version, config, artwork) {
     if (!effortLists.has(source)) effortLists.set(source,source.map(e=>e.reasoningEffort).filter(Boolean));
     return effortLists.get(source);
   }
+  function modelEffort(p,model) {
+    const selected=p.reasoningEffort || anchor.dataset.selectedReasoningEffort;
+    if (!Array.isArray(model.supportedReasoningEfforts)) return selected;
+    const levels=efforts(model);
+    if (levels.includes(selected)) return selected;
+    return levels.includes(model.defaultReasoningEffort) ? model.defaultReasoningEffort : null;
+  }
+  const effortName = value => copy.efforts[value] || value || '';
   const tierID=v=>v==null ? null : v==='fast' ? 'priority' : v;
   function tierList(model) {
     const source=model.serviceTiers;
@@ -595,6 +607,14 @@ function installModelSelector(version, config, artwork) {
       renderedBolt=bolt;
     }
     if (speedIcon.parentNode!==anchor) anchor.prepend(speedIcon);
+  }
+  const effortLabel=tag('span');
+  effortLabel.setAttribute('data-galaxy-ms-effort','');
+  effortLabel.setAttribute('aria-hidden','true');
+  function showEffort(text) {
+    if (!text) { effortLabel.remove(); return; }
+    if (effortLabel.textContent!==text) effortLabel.textContent=text;
+    if (effortLabel.parentNode!==anchor) anchor.append(effortLabel);
   }
   function blocked(p) { return p.disabled || p.daybreak?.isSaving || p.daybreak?.disabled || p.menuFooter != null; }
   let copy, priceLabels = new WeakMap();
@@ -698,7 +718,7 @@ function installModelSelector(version, config, artwork) {
     const selectedTier=(manual && op.sentTier!==op.manualTier ? manual : null) || tiers.find(t=>tierID(t.value)===tierID(actualTier));
     const tier=selectedTier ? selectedTier.value ?? '' : undefined;
     const tierBusy=previewTiers || Boolean(manual && tierID(manual.value)!==tierID(actualTier));
-    const effort=levels.includes(op?.effort) ? op.effort : levels.includes(p.reasoningEffort) ? p.reasoningEffort : model.defaultReasoningEffort;
+    const effort=levels.includes(op?.effort) ? op.effort : modelEffort(p,model);
     const switching = !!pending && pending.id !== p.model;
     const modelLocked = Boolean(blocked(p) || p.modelOptionsDisabled);
     const effortLocked = Boolean(blocked(p) || p.reasoningEffortDisabled || (switching && !op));
@@ -770,7 +790,7 @@ function installModelSelector(version, config, artwork) {
     paintRange();
     range.disabled=effortLocked || levels.length<2;
     range.style.setProperty('--galaxy-ms-step-width',100/Math.max(1,levels.length)+'%');
-    syncButtons(ticks,'effort',levels.map(e=>[e,copy.efforts[e] || e]),levels[range.value],effortLocked);
+    syncButtons(ticks,'effort',levels.map(e=>[e,effortName(e)]),levels[range.value],effortLocked);
     if (focus && !focus.isConnected && focusKey) {
       [...panel.querySelectorAll('button')].find(b=>b.dataset[focusKey[0]]===focusKey[1] && !b.disabled)?.focus({preventScroll:true});
     }
@@ -900,6 +920,7 @@ function installModelSelector(version, config, artwork) {
   function undecorate() {
     if (!anchor) return;
     speedIcon.remove();
+    effortLabel.remove();
     delete anchor.dataset.galaxyMsLabel; delete anchor.dataset.galaxyMsFamily;
     if (managedLabel && anchor.getAttribute('aria-label')===managedLabel) {
       if (savedLabel==null) anchor.removeAttribute('aria-label'); else anchor.setAttribute('aria-label',savedLabel);
@@ -928,7 +949,11 @@ function installModelSelector(version, config, artwork) {
     if (anchor.dataset.galaxyMsLabel!==info.label) anchor.dataset.galaxyMsLabel=info.label;
     if (anchor.dataset.galaxyMsFamily!==info.family) anchor.dataset.galaxyMsFamily=info.family;
     showSpeed(p.selectedServiceTier);
+    // The panel can preview a queued choice. The composer follows the committed model.
+    const effort=effortName(modelEffort(p,m));
+    showEffort(effort);
     const label=copy.selectModel+' · '+(m.displayName || m.model)+
+      (effort ? ' · '+copy.reasoningEffort+' '+effort : '')+
       (p.selectedServiceTier===undefined ? '' : ' · '+speedName({value:p.selectedServiceTier}));
     if (anchor.getAttribute('aria-label')!==label) {
       if (anchor.getAttribute('aria-label')!==managedLabel) savedLabel=anchor.getAttribute('aria-label');
@@ -1048,7 +1073,7 @@ function installModelSelector(version, config, artwork) {
   function paintRange() {
     const total=Math.max(1,currentEfforts.length-1);
     range.style.setProperty('--galaxy-ms-fill',100 * Number(range.value)/total+'%');
-    range.setAttribute('aria-valuetext',copy.efforts[currentEfforts[range.value]] || currentEfforts[range.value] || '');
+    range.setAttribute('aria-valuetext',effortName(currentEfforts[range.value]));
   }
   listen(range,'input',paintRange);
   function hit(e) {

@@ -43,7 +43,7 @@ node launch.mjs
 
 - **Hover over a celestial body.** The Sun, Earth, and Moon enlarge and rotate. Astra enlarges by 16% as its spiral arms turn in the plane of the inclined disk. Moving the pointer away pauses the rotation. Hover again to resume from the same angle. With Reduce Motion enabled, hovering only enlarges the artwork.
 - **Switch families.** Click a celestial body, drag the orbit sideways, or focus a family button and use the arrow keys. Switching selects the highest available version in the new family. Click a specific model to choose it. Reopening the panel retains your selection.
-- **Adjust speed and reasoning effort.** Speed follows the native Codex menu when you change models. Select a speed or reasoning level from the options the client makes available.
+- **Adjust speed and reasoning effort.** The model button next to the composer shows the active reasoning level in the same color as the native Codex control. Open the orbit to change speed or reasoning effort. When you switch models, speed follows the Codex setting.
 - **Inspect model information.** Each row shows reference prices for input, cached input, and output, plus the context window when known. The Other family appears when the client has a visible model outside the named families.
 - **Close or disable the selector.** Press `Esc` to close the panel and return focus to the model button. To restore the native selector, fully quit Codex and reopen it from its app icon.
 
