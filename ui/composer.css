@@ -32,3 +32,50 @@ button[data-galaxy-ms-label] > [data-galaxy-ms-effort]{display:inline-flex;order
 button[data-galaxy-ms-label][data-selected-reasoning-effort="ultra"] > [data-galaxy-ms-effort]{color:var(--color-chart-purple,inherit)}
 button[data-galaxy-ms-label][data-selected-reasoning-effort="persistent"] > [data-galaxy-ms-effort]{color:var(--color-text-persistent,inherit)}
 button[data-galaxy-ms-label] > [data-galaxy-ms-effort]::before{content:"·";color:var(--color-text-tertiary,inherit)}
+
+#galaxy-model-selector [data-celestial] > img{
+  display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none
+}
+
+/* Keep the view switch in the same place while the stage changes. */
+#galaxy-model-selector .galaxy-ms-view{display:contents}
+#galaxy-model-selector .galaxy-ms-tools{
+  --height:32px; --accent:var(--galaxy-ms-active); --rule:var(--galaxy-ms-control-line);
+  --surface:rgb(var(--galaxy-ms-surface) / .88); --tint:var(--galaxy-ms-tint); --text:var(--galaxy-ms-muted);
+  position:absolute; top:clamp(12px,3.1cqh,28px); right:clamp(14px,2.4cqw,34px); z-index:6;
+  display:flex; align-items:center; gap:10px; color:var(--text); user-select:none
+}
+#galaxy-model-selector[data-view="3D"] .galaxy-ms-tools{
+  --accent:rgb(var(--light)); --rule:var(--line); --surface:var(--panel);
+  --tint:rgb(var(--star) / var(--select)); --text:var(--secondary)
+}
+#galaxy-model-selector .galaxy-ms-views,#galaxy-model-selector .galaxy-ms-close{
+  display:flex; align-items:stretch; height:var(--height); border-radius:99px;
+  background:var(--surface); box-shadow:inset 0 0 0 1px var(--rule)
+}
+#galaxy-model-selector .galaxy-ms-views{padding:3px}
+#galaxy-model-selector .galaxy-ms-views button{
+  display:grid; place-items:center; width:calc(var(--height) + 10px); border-radius:99px;
+  font:600 12px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; letter-spacing:.015em;
+  transition:color .16s,background-color .16s,box-shadow .16s
+}
+#galaxy-model-selector .galaxy-ms-close{
+  width:var(--height); justify-content:center; align-items:center;
+  transition:color .16s,background-color .16s
+}
+#galaxy-model-selector .galaxy-ms-close svg{width:60%;height:60%}
+#galaxy-model-selector .galaxy-ms-views button:hover,#galaxy-model-selector .galaxy-ms-close:hover{
+  color:var(--accent); background-color:color-mix(in srgb,var(--accent) 9%,var(--surface))
+}
+#galaxy-model-selector .galaxy-ms-views button[aria-pressed=true]{
+  background:var(--tint); color:var(--accent); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 28%,transparent)
+}
+#galaxy-model-selector .galaxy-ms-views button:focus-visible{outline-offset:0;border-radius:99px}
+@container (max-height:555px) or (max-width:760px){
+  #galaxy-model-selector .galaxy-ms-tools{--height:29px;top:9px;right:14px;gap:8px}
+}
+@container (max-height:432px) or (max-width:619px){
+  #galaxy-model-selector .galaxy-ms-tools{--height:26px;top:6px;right:9px;gap:6px}
+  #galaxy-model-selector .galaxy-ms-views{padding:2px}
+  #galaxy-model-selector .galaxy-ms-views button{font-size:11px}
+}

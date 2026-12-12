@@ -23,15 +23,9 @@ The selector stays available as you switch chats in the same window. For a new w
 
 ## Choose a view
 
-**Double-click a launcher or omit the argument for 2D.** To start in 3D, quit Codex completely and run the command for your platform from the project directory. The argument is case-insensitive and applies to one launch.
+Click **2D** or **3D** in the upper-right corner of the selector. With the switch focused, use the left and right arrow keys. The panel stays open and keeps your model, speed, and reasoning effort. The first launch uses 2D. Later launches remember the view you picked in this desktop profile.
 
-| Entry point | 2D orbit (default) | 3D galaxy |
-| --- | --- | --- |
-| macOS | `./launch-macos.command` | `./launch-macos.command 3d` |
-| Windows PowerShell | `.\launch-windows.cmd` | `.\launch-windows.cmd 3d` |
-| Node.js | `node launch.mjs` | `node launch.mjs 3d` |
-
-All three accept `--type 2d`, `--type 3d` and `--type=3d`. Run `node launch.mjs --help` for usage. Invalid arguments stop the launcher before it starts the app.
+Existing scripts can still specify the initial view for one launch. For example, run `node launch.mjs 3d`, `./launch-macos.command 3d`, or `.\launch-windows.cmd 3d`. The launchers also accept `2d`, `--type 3d`, and `--type=3d`. You can switch views in the panel at any time.
 
 The selector waits for the window to enter Codex mode. Switching to Chat or Work restores the native controls. Returning to Codex brings back the selected view.
 
@@ -47,7 +41,7 @@ The screenshots use a sample catalog. Codex determines the models and settings a
 ## Using the selector
 
 - **Hover in 2D.** The Sun, Earth, and Moon enlarge and rotate. Astra enlarges by 16% as its spiral arms turn in the plane of the inclined disk. Moving the pointer away pauses the rotation. Hover again to resume from the same angle. With Reduce Motion enabled, hovering only enlarges the artwork.
-- **Explore in 3D.** Move the pointer or drag horizontally to shift the view. The sky fades into the active chat background. Rendering stops when the scene settles and respects Reduce Motion. If WebGL 2 is unavailable, a static image keeps all controls usable.
+- **Explore in 3D.** Move the pointer or drag horizontally to shift the view. The sky fades into the active chat background. Animation follows the refresh rate the system provides. Rendering stops when the scene settles or the window is hidden, and respects Reduce Motion. If WebGL 2 is unavailable, a static image keeps all controls usable.
 - **Switch families.** Click a celestial body, drag the orbit sideways, or focus a family button and use the arrow keys. Switching selects the highest available version in the new family. Click a specific model to choose it. Reopening the panel retains your selection.
 - **Adjust speed and reasoning effort.** The model button next to the composer shows the active reasoning level in the same color as the native Codex control. Open the orbit to change speed or reasoning effort. When you switch models, speed follows the Codex setting. If the target model lacks the current effort level, the picker uses the closest available one. Switching back in the same chat restores your previous choice until you explicitly pick a different effort.
 - **Ultra and Full access.** When the chat already uses Full access, selecting Ultra in this picker keeps that permission without the combination prompt. The picker never enables Full access. Native controls, unrelated prompts, and unrecognized confirmation flows retain their normal behavior.

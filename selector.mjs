@@ -1,4 +1,4 @@
-// Assemble a single offline payload. Only the selected renderer is sent to Codex.
+// Deliver both views once so the picker can switch after the launcher disconnects.
 import { readFile } from 'node:fs/promises';
 import { thumbnails, full } from './artwork.mjs';
 import { createGlobeSpin } from './globe-spin.mjs';
@@ -9,7 +9,7 @@ import { createModelOrbit } from './ui/stage.mjs';
 import { committedFiber, watchCodexMode } from './ui/mode.mjs';
 import { installModelSelector } from './ui/picker.mjs';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 
 export function isChatPage(href) {
   try {
@@ -30,33 +30,33 @@ const [composer, orbit, scene] = await Promise.all(['composer','picker','scene']
   readFile(new URL('./ui/'+name+'.css',import.meta.url),'utf8')));
 
 export function makePageScript(prices, windows, maps = {}, type) {
-  const style=selectorType(type), spatial=style==='3D';
-  const css=composer.replace('__THUMBS__',thumbnails)+(spatial?scene:orbit);
-  const config=JSON.stringify({prices,windows,style,css});
-  const renderer=spatial ? [createGalaxyRenderer,createModelScene] : [createGlobeSpin,createOrbitPaths];
+  const initialView=type==null ? null : selectorType(type);
+  const css=composer.replace('__THUMBS__',thumbnails);
+  const config=JSON.stringify({prices,windows,initialView,fallbackView:'2D',css,views:{'2D':orbit,'3D':scene}});
+  const renderers=[createGlobeSpin,createOrbitPaths,createGalaxyRenderer,createModelScene];
   const artwork={...full,...maps};
-  if (spatial) delete artwork.starField;
   return `(async () => {
     const eligible = () => window === window.top && (${isChatPage})(location.href);
     if (!eligible()) return false;
     if (document.readyState === 'loading')
       await new Promise(resolve => document.addEventListener('DOMContentLoaded',resolve,{once:true}));
     if (!eligible() || !document.body) return false;
-    ${[committedFiber,watchCodexMode,...renderer,createModelOrbit,installModelSelector].join('\n')}
+    ${[committedFiber,watchCodexMode,...renderers,createModelOrbit,installModelSelector].join('\n')}
     return (${mount})(${JSON.stringify(VERSION)}, ${config}, ${JSON.stringify(artwork)});
   })()`;
 }
 
 function mount(version, config, artwork) {
   const previous=window.__galaxyModelSelector;
-  if (previous?.version===version && previous.style===config.style && !previous.disposed) {
+  if (previous?.version===version && !previous.disposed) {
     previous.setMetadata(config);
     return true;
   }
   previous?.dispose();
   let picker=null, stop=null, codexMode=false, disposed=false;
   const host=window.__galaxyModelSelector={
-    version, style:config.style,
+    version,
+    get style(){return picker?.style ?? config.initialView ?? config.fallbackView;},
     get disposed(){return disposed;},
     get codexMode(){return codexMode;},
     get anchor(){return picker?.anchor ?? null;},

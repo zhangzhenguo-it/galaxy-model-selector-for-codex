@@ -15,10 +15,11 @@ const name = 'Galaxy Model Selector';
 const isFile = async p => Boolean(p && await stat(p).then(s=>s.isFile(),()=>false));
 const short = e => e?.message || String(e);
 
-const usage = 'Usage: node launch.mjs [2d|3d]  or  node launch.mjs --type 2d|3d  (default: 2d)';
+const usage = 'Usage: node launch.mjs [2d|3d]  or  node launch.mjs --type 2d|3d\n' +
+  'Switch views inside the picker. Without an override it remembers your last choice (initially 2d).';
 
 function launchType(args) {
-  if (!args.length) return selectorType();
+  if (!args.length) return null;
   if (args.length===1) return selectorType(args[0].replace(/^--type=/,''));
   if (args.length===2 && args[0]==='--type') return selectorType(args[1]);
   throw Error(usage);
@@ -44,14 +45,12 @@ async function settings(type) {
     for (const m of cache.models || []) if (typeof m.slug==='string' && Number.isSafeInteger(m.context_window) && m.context_window>0)
       windows[m.slug.trim().toLowerCase()]=m.context_window;
   } catch { /* No catalog yet. The live model may still provide its window. */ }
-  // The launcher exits after installation, so send the two maps needed by
-  // this view once. The page decodes them only when a body becomes visible.
-  const spatial=type==='3D';
-  const maps = await Promise.all(['terra','luna'].map(async key => {
-    const image=key+(spatial?'-material':'-map')+'.webp';
-    const data = await readFile(new URL('./surfaces/'+image,import.meta.url));
-    return [key+(spatial?'-material':'Map'),'data:image/webp;base64,'+data.toString('base64')];
-  }));
+  // The launcher disconnects after installation. Keep both sets of compressed
+  // maps local to the page and let each renderer decode only visible bodies.
+  const maps = await Promise.all(['terra','luna'].flatMap(key => ['map','material'].map(async kind => {
+    const data = await readFile(new URL('./surfaces/'+key+'-'+kind+'.webp',import.meta.url));
+    return [key+(kind==='map'?'Map':'-material'),'data:image/webp;base64,'+data.toString('base64')];
+  })));
   return makePageScript(prices,windows,Object.fromEntries(maps),type);
 }
 
@@ -170,7 +169,7 @@ async function main(){
   if (argsIn.length===1 && ['--help','-h'].includes(argsIn[0])) {console.log(usage);return;}
   const type=launchType(argsIn);
   const source=await settings(type),exe=await findApp(),port=await freePort();
-  console.log(name+' '+VERSION+' ('+type+')\nLaunching '+exe);
+  console.log(name+' '+VERSION+(type?' ('+type+')':'')+'\nLaunching '+exe);
   const args=['--remote-debugging-address='+local,'--remote-debugging-port='+port];
   // Keep Chromium's single-instance lock in the same profile if Codex was explicitly given one.
   const profile=process.env.CODEX_ELECTRON_USER_DATA_PATH;

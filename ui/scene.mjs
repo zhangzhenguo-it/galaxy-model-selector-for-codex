@@ -7,9 +7,10 @@ export function createModelScene(panel, nav, list, listen, requestMap, requestAr
   layout.innerHTML=`<div class="galaxy-ms-inspector">
     <div class="galaxy-ms-heading"><strong></strong><span></span></div></div>`;
   const inspector=layout.firstElementChild, heading=inspector.firstElementChild;
+  const root=stage.parentElement;
   layout.prepend(stage);
   inspector.append(list,controls);
-  panel.append(layout);
+  root.append(layout);
   const sky=panel.querySelector('.galaxy-ms-star-field');
   sky.innerHTML=`<canvas></canvas>`;
   const canvas=sky.firstElementChild;
@@ -32,16 +33,13 @@ export function createModelScene(panel, nav, list, listen, requestMap, requestAr
     <ellipse cx="16" cy="16" rx="16.6" ry="4.7" transform="rotate(-34 16 16)"/>
     <circle cx="9" cy="7" r="1.65" fill="currentColor" stroke="none"/>
     <path d="M24 1v6m-3-3h6" stroke-linecap="round"/></svg><span></span>`;
-  panel.append(mark);
+  root.append(mark);
   const symbol=(target,shape)=>{
     target.insertAdjacentHTML('beforeend',`<svg aria-hidden="true" viewBox="0 0 24 24"
       fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">${shape}</svg>`);
   };
   symbol(controls.querySelector('[data-speed]'),'<path d="M13.8 2 4 13.3h6.9L9.7 22 20 10.1h-7.1z"/>');
   symbol(controls.querySelector('.galaxy-ms-effort'),'<path d="m12 2 9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5"/>');
-  const close=panel.querySelector('.galaxy-ms-close');
-  close.textContent='';
-  symbol(close,'<path d="m6 6 12 12M6 18 18 6"/>');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const materials={Sol:'sol',Terra:'terra-material',Luna:'luna-material'};
   const requested=new Map(),surfaces={};
@@ -49,7 +47,7 @@ export function createModelScene(panel, nav, list, listen, requestMap, requestAr
   const buttons=[...nav.children];
   const clamp=x=>Math.max(-1,Math.min(1,x));
   let family='', attached=false, unavailable=false, renderer=null;
-  let frame=0, dirty=false, geometry=null, transition=null, intro=0, time=0, last=0, settle=0;
+  let frame=0, geometry=null, transition=null, intro=0, time=0, last=0, settle=0;
   let x=0,y=0,pan=0,targetX=0,targetY=0,targetPan=0;
   let pane=null,day=false;
   const scheme=matchMedia('(prefers-color-scheme: dark)');
@@ -140,7 +138,6 @@ export function createModelScene(panel, nav, list, listen, requestMap, requestAr
   listen(canvas,'webglcontextlost',fallback);
   function schedule(){
     if(!attached || unavailable || document.hidden || !geometry?.radius)return;
-    dirty=true;
     if(!frame)frame=requestAnimationFrame(paint);
   }
   function paint(now){
@@ -149,13 +146,9 @@ export function createModelScene(panel, nav, list, listen, requestMap, requestAr
     if(!Number.isFinite(now))now=performance.now();
     const reducedMotion=reduced.matches;
     const distance=Math.abs(x-targetX)+Math.abs(y-targetY)+Math.abs(pan-targetPan);
-    const moving=transition || intro || distance>.002;
-    const elapsed=now-last;
-    if(!dirty && elapsed<(moving ? 15 : 1000/24-1)){
-      frame=requestAnimationFrame(paint);return;
-    }
-    dirty=false;
-    const dt=Math.min(Math.max(0,elapsed),50);
+    // Follow the display's animation clock, including high and variable refresh.
+    // Interpolation is time-based so a faster display never speeds up a transition.
+    const dt=Math.min(Math.max(0,now-last),50);
     last=now;
     const mix=reducedMotion || distance<.002 ? 1 : 1-Math.exp(-dt/82);
     x+=(targetX-x)*mix;y+=(targetY-y)*mix;pan+=(targetPan-pan)*mix;
@@ -179,7 +172,7 @@ export function createModelScene(panel, nav, list, listen, requestMap, requestAr
     }catch{fallback();return;}
     // Bounded motion. Once the scene settles, only input, a newly decoded texture,
     // a resize or a visibility change can request a frame.
-    if(!frame && !reducedMotion && (moving || now<settle))frame=requestAnimationFrame(paint);
+    if(!reducedMotion && (transition || intro || distance>.002 || now<settle))schedule();
   }
   function layoutFamilies(visible,next){
     const lead=visible.findIndex(b=>b.dataset.family===next);
@@ -259,9 +252,6 @@ export function createModelScene(panel, nav, list, listen, requestMap, requestAr
       stage.toggleAttribute('data-panning',dx!==0);
       if(reduced.matches || !geometry?.radius)return;
       targetPan=clamp(dx/Math.max(90,geometry.radius));schedule();
-    },
-    setArtwork(images){
-      for(const [name,poster] of posters)poster.style.backgroundImage='url("'+images[name.toLowerCase()]+'")';
     },
     setMap(key,uri){
       const name=requested.get(key);

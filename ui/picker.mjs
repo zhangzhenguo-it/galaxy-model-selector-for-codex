@@ -11,7 +11,7 @@ export function installModelSelector(host, config, artwork) {
   const messages = {
     zh: {
       selectModel:'选择模型', close:'关闭星轨', closeTitle:'关闭 (Esc)', families:'模型系列', models:'可用模型', other:'其他',
-      galaxy:'模型星系', navigate:'左右拖动或用方向键切换系列',
+      galaxy:'模型星系', view:'星系视图', flat:'2D 星轨', spatial:'3D 星系', navigate:'左右拖动或用方向键切换系列',
       speed:'速度', speedMode:'速度模式', reasoning:'推理强度', reasoningEffort:'推理强度', syncingSpeed:'正在与 Codex 同步速度档位',
       speeds:{standard:'标准', priority:'快速', ultrafast:'极速'},
       efforts:{none:'无', minimal:'最低', low:'低', medium:'中', high:'高', xhigh:'极高', max:'最高', ultra:'Ultra', persistent:'持续'},
@@ -20,7 +20,7 @@ export function installModelSelector(host, config, artwork) {
     },
     en: {
       selectModel:'Select model', close:'Close model selector', closeTitle:'Close (Esc)', families:'Model families', models:'Available models', other:'Other',
-      galaxy:'Model galaxy', navigate:'Drag or use the arrow keys to switch families',
+      galaxy:'Model galaxy', view:'Galaxy view', flat:'2D orbit', spatial:'3D galaxy', navigate:'Drag or use the arrow keys to switch families',
       speed:'Speed', speedMode:'Speed mode', reasoning:'Reasoning', reasoningEffort:'Reasoning effort', syncingSpeed:'Syncing speed with Codex',
       speeds:{standard:'Standard', priority:'Fast', ultrafast:'Ultrafast'},
       efforts:{none:'None', minimal:'Minimal', low:'Low', medium:'Medium', high:'High', xhigh:'XHigh', max:'Max', ultra:'Ultra', persistent:'Persistent'},
@@ -30,27 +30,39 @@ export function installModelSelector(host, config, artwork) {
   };
   const panel = document.createElement('section');
   panel.id = 'galaxy-model-selector';
-  panel.dataset.view = config.style;
+  const viewKey='galaxyModelSelector.view';
+  let preferred=config.initialView;
+  if(!preferred) {
+    try { preferred=localStorage.getItem(viewKey); } catch {}
+  }
+  panel.dataset.view = preferred==='2D' || preferred==='3D' ? preferred : config.fallbackView;
   panel.setAttribute('role','dialog');
   panel.setAttribute('data-codex-escape-boundary','');
-  panel.innerHTML = `<div class="galaxy-ms-star-field" aria-hidden="true"></div>
-    <button type="button" class="galaxy-ms-close">×</button>
-    <div class="galaxy-ms-stage"><nav></nav><div class="galaxy-ms-models" role="group"></div></div>
+  panel.innerHTML = `<div class="galaxy-ms-tools">
+      <div class="galaxy-ms-views" role="group">
+        <button type="button" data-view-mode="2D">2D</button>
+        <button type="button" data-view-mode="3D">3D</button>
+      </div>
+      <button type="button" class="galaxy-ms-close">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+    </div>
+    <div class="galaxy-ms-models" role="group"></div>
     <div class="galaxy-ms-controls"><div class="galaxy-ms-setting" data-speed><span></span><div class="galaxy-ms-segments" role="group"></div></div>
     <div class="galaxy-ms-effort"><span></span><div class="galaxy-ms-scale"><input type="range" class="galaxy-ms-range" min="0" step="1"><div class="galaxy-ms-ticks"></div></div></div></div>`;
-  const nav = panel.querySelector('nav'), list = panel.querySelector('.galaxy-ms-models');
+  const viewButtons=panel.querySelector('.galaxy-ms-views');
+  const list=panel.querySelector('.galaxy-ms-models'), controls=panel.querySelector('.galaxy-ms-controls');
   const segments = panel.querySelector('.galaxy-ms-segments'), ticks = panel.querySelector('.galaxy-ms-ticks');
   const range = panel.querySelector('input'), speedRow = panel.querySelector('[data-speed]');
   const closeButton = panel.querySelector('.galaxy-ms-close'), effortRow = panel.querySelector('.galaxy-ms-effort');
-  const style = document.createElement('style');
+  const style = document.createElement('style'), viewStyle = document.createElement('style');
   style.textContent = config.css;
-  (document.head || document.documentElement).append(style);
+  (document.head || document.documentElement).append(style,viewStyle);
   const lifetime = new AbortController();
   const listen = (node, type, callback, capture = false) =>
     node.addEventListener(type, callback, {capture, signal:lifetime.signal});
   let anchor = null, modelFamily = null, savedLabel, savedExpanded, managedLabel, frame = 0;
   let prices = indexPrices(config.prices), windows = config.windows, currentEfforts = [];
-  let artReady=false;
   let signature = '', listSignature = '', drawnModel = null, pending = null, openedIn = null, lastModel = null;
   const activeRoot = () => document.querySelector('[data-app-shell-active-page="true"][data-rail-home-surface]') || document.querySelector('[data-app-shell-active-page="true"]') || document;
   function sessionKey(root=activeRoot()) {
@@ -241,17 +253,84 @@ export function installModelSelector(host, config, artwork) {
     b.setAttribute('aria-pressed',String(selected)); b.disabled=Boolean(disabled);
     return b;
   }
-  for (const family of families) {
-    const b = button('family',family,null,false,false);
-    const icon = tag('i'); icon.dataset.celestial=family; icon.setAttribute('aria-hidden','true');
-    const caption=tag('span','galaxy-ms-caption',family);
-    b.append(icon,caption); nav.append(b);
+  // Both views share the dialog, model rows, controls and pending native selection.
+  // Build each stage on first use. A parked stage retains no textures or animation.
+  const views=new Map();
+  let activeView=null, nav=null, scene=null, visuals=null, orbit=null;
+  function createView(mode) {
+    const root=tag('div','galaxy-ms-view');
+    const sky=tag('div','galaxy-ms-star-field'), stage=tag('div','galaxy-ms-stage'), nav=tag('nav');
+    sky.setAttribute('aria-hidden','true');
+    for (const family of families) {
+      const b=button('family',family,null,false,false);
+      const icon=tag('i');icon.dataset.celestial=family;icon.setAttribute('aria-hidden','true');
+      b.append(icon,tag('span','galaxy-ms-caption',family));nav.append(b);
+    }
+    stage.append(nav,list);
+    root.append(sky,stage,controls);
+    panel.append(root);
+    const requestMap=key=>visuals.setMap(key,artwork[key]);
+    const scene=mode==='3D' ? createModelScene(panel,nav,list,listen,requestMap,requestArtwork) : null;
+    const visuals=scene || createGlobeSpin(nav,listen,requestMap);
+    const orbit=createModelOrbit(panel,nav,list,listen,switchFamily,()=>close(),scene);
+    const view={root,sky,nav,scene,visuals,orbit,listParent:list.parentElement,controlsParent:controls.parentElement};
+    views.set(mode,view);
+    return view;
   }
-  const otherCaption = nav.lastElementChild.lastElementChild;
-  const requestMap=key=>visuals.setMap(key,artwork[key]);
-  const scene=config.style==='3D' ? createModelScene(panel,nav,list,listen,requestMap,requestArtwork) : null;
-  const visuals=scene || createGlobeSpin(nav,listen,requestMap);
-  const orbit=createModelOrbit(panel,nav,list,listen,switchFamily,()=>close(),scene);
+  function localizeView() {
+    if(!nav)return;
+    nav.setAttribute('aria-label',copy.families);
+    nav.lastElementChild.lastElementChild.textContent=copy.other;
+    scene?.localize(copy);
+  }
+  function detachView() {
+    if(!scene)visuals?.detach();
+    orbit?.detach();
+  }
+  function mountView(mode) {
+    if(activeView){
+      detachView();
+      activeView.root.remove();
+    }
+    panel.dataset.view=mode;
+    viewStyle.textContent=config.views[mode];
+    activeView=views.get(mode);
+    if(activeView){
+      activeView.listParent.append(list);
+      activeView.controlsParent.append(controls);
+      panel.append(activeView.root);
+    } else activeView=createView(mode);
+    ({nav,scene,visuals,orbit}=activeView);
+    localizeView();
+    for(const b of viewButtons.children){
+      const selected=b.dataset.viewMode===mode;
+      b.setAttribute('aria-pressed',String(selected));
+      b.tabIndex=selected ? 0 : -1;
+    }
+    signature='';
+  }
+  function switchView(mode,remember=true) {
+    if(mode===panel.dataset.view || !['2D','3D'].includes(mode) || !panel.isConnected)return;
+    const p=validProps();if(!p)return;
+    const scroll=list.scrollTop, focus=document.activeElement;
+    mountView(mode);
+    if(remember){
+      config.initialView=mode;
+      try { localStorage.setItem(viewKey,mode); } catch {}
+      if(!scene)requestArtwork();
+    }
+    draw(p,models(p));
+    if(scroll)list.scrollTop=scroll;
+    orbit.attach(anchor);
+    if(focus?.isConnected && panel.contains(focus) && document.activeElement!==focus)focus.focus({preventScroll:true});
+  }
+  listen(viewButtons,'keydown',e=>{
+    if(e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    e.preventDefault();e.stopPropagation();
+    const mode=e.key==='Home' ? '2D' : e.key==='End' ? '3D' : panel.dataset.view==='2D' ? '3D' : '2D';
+    switchView(mode);
+    viewButtons.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  });
   function syncLanguage() {
     // Codex publishes its resolved language, including overrides, on the document.
     const locale = document.documentElement.lang.trim() || navigator.language || '';
@@ -264,30 +343,41 @@ export function installModelSelector(host, config, artwork) {
     panel.setAttribute('aria-label',copy.selectModel);
     closeButton.setAttribute('aria-label',copy.close);
     closeButton.title=copy.closeTitle;
-    nav.setAttribute('aria-label',copy.families);
+    viewButtons.setAttribute('aria-label',copy.view);
+    viewButtons.firstElementChild.title=copy.flat;
+    viewButtons.lastElementChild.title=copy.spatial;
     list.setAttribute('aria-label',copy.models);
     segments.setAttribute('aria-label',copy.speedMode);
     range.setAttribute('aria-label',copy.reasoningEffort);
     speedRow.firstElementChild.textContent=copy.speed;
     effortRow.firstElementChild.textContent=copy.reasoning;
-    otherCaption.textContent=copy.other;
-    scene?.localize(copy);
+    localizeView();
   }
+  // Only classic or a failed GPU renderer needs portraits. Parsing their data
+  // URLs on a normal switch into 3D would block the first animation frame.
   function requestArtwork(){
-    if (artReady) return;
-    artReady=true;
+    if(activeView.hd)return;
     applyArtwork(artwork);
   }
   function applyArtwork(images) {
-    // Parse the HD URLs once on the five persistent icons. Family color changes
-    // then inherit only small values instead of resolving megabytes of CSS tokens.
-    for (const b of nav.children) {
-      const key=b.dataset.family.toLowerCase();
-      b.firstElementChild.style.backgroundImage='url("'+images[key]+'")';
+    const {root,sky}=activeView;
+    activeView.hd=true;
+    // Keep the thumbnail visible until decoding finishes. Feeding the images
+    // directly to the decoder avoids parsing multi-megabyte CSS on a view switch.
+    for(const icon of root.querySelectorAll('[data-celestial]')){
+      const image=new Image();
+      image.alt='';image.draggable=false;image.decoding='async';
+      image.src=images[icon.dataset.celestial.toLowerCase()];
+      image.decode().then(()=>{
+        if(lifetime.signal.aborted)return;
+        icon.style.backgroundImage='none';
+        icon.prepend(image);
+      },()=>{}); // The thumbnail remains if decoding fails.
     }
-    if (!scene && typeof images.starField==='string' && images.starField.startsWith('data:image/webp;base64,'))
-      panel.querySelector('.galaxy-ms-star-field').style.borderImageSource='url("'+images.starField+'")';
-    panel.dataset.hd='true';visuals.setArtwork(images);
+    if(scene)return;
+    if(typeof images.starField==='string' && images.starField.startsWith('data:image/webp;base64,'))
+      sky.style.borderImageSource='url("'+images.starField+'")';
+    visuals.setArtwork(images);
   }
   function displayModel(p, choices) {
     if (pending && !pending.sawTarget && pending.from===p.model && pending.id!==p.model) {
@@ -525,8 +615,7 @@ export function installModelSelector(host, config, artwork) {
     document.removeEventListener('focusin',onModalFocus,true);
     if (pending) {pending.nextFamily=null;pending.preview=null;}
     window.removeEventListener('keydown',dismissOnEscape,true);
-    if(!scene)visuals.detach();
-    panel.remove(); orbit.detach(); signature=''; modelFamily=null; openedIn=null;
+    panel.remove();detachView();signature='';modelFamily=null;openedIn=null;
     if (savedExpanded!==undefined && anchor?.getAttribute('aria-expanded')==='true' && !nativeProps(anchor)?.open) {
       if (savedExpanded===null) anchor.removeAttribute('aria-expanded'); else anchor.setAttribute('aria-expanded',savedExpanded);
     }
@@ -597,6 +686,7 @@ export function installModelSelector(host, config, artwork) {
     if (panel.isConnected) return true;
     openedIn=sessionKey(); modelFamily=identify(current(p)).family;
     savedExpanded=anchor.getAttribute('aria-expanded'); anchor.setAttribute('aria-expanded','true');
+    if(!activeView)mountView(panel.dataset.view);
     if(!scene)requestArtwork();
     panel.toggleAttribute('data-pointer-open',pointer);
     document.body.append(panel);
@@ -760,11 +850,12 @@ export function installModelSelector(host, config, artwork) {
   listen(panel,'keydown',()=>panel.removeAttribute('data-pointer-open'));
   listen(panel,'click',e=>{
     const b=e.target.closest('button'); if (!b) {
-      if(!e.target.closest('.galaxy-ms-controls,.galaxy-ms-models,.galaxy-ms-inspector,.galaxy-ms-viewport'))close(true);
+      if(!e.target.closest('.galaxy-ms-tools,.galaxy-ms-controls,.galaxy-ms-models,.galaxy-ms-inspector,.galaxy-ms-viewport'))close(true);
       return;
     }
     if(b.disabled)return;
     if (b.matches('.galaxy-ms-close')) { close(true);return; }
+    if (b.dataset.viewMode) {switchView(b.dataset.viewMode);return;}
     if (b.dataset.family) {switchFamily(b.dataset.family,e.isTrusted);return;}
     const p=validProps(); if(!p)return;
     if (b.dataset.modelId) {
@@ -810,7 +901,7 @@ export function installModelSelector(host, config, artwork) {
       intercept(e);
     }
   },true);
-  listen(window,'resize',orbit.place);
+  listen(window,'resize',()=>orbit?.place());
   listen(window,'languagechange',schedule);
   listen(document,'scroll',e=>{if(panel.isConnected && !panel.contains(e.target))orbit.place();},true);
   const mutations=new MutationObserver(records=>{
@@ -820,8 +911,23 @@ export function installModelSelector(host, config, artwork) {
           [...r.addedNodes].some(n=>n.nodeType===1 && (n.matches(selector)||n.querySelector(selector)))))) schedule();
     } else if (records.some(r=>r.type==='attributes' && (['data-app-shell-active-page','data-rail-home-surface','data-chatgpt-composer'].includes(r.attributeName) || pending || panel.isConnected))) schedule();
   });
+  function checkView(context,mode) {
+    const buttons=[...viewButtons.children];
+    if(panel.dataset.view!==mode || buttons.length!==2 || buttons.some((b,i)=>{
+      const expected=i===0 ? '2D' : '3D';
+      const r=b.getBoundingClientRect();
+      return b.dataset.viewMode!==expected || !context.visible(b) || b.disabled ||
+        b.getAttribute('aria-pressed')!==String(mode===expected) ||
+        document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')!==b;
+    }))throw Error('2D / 3D 视图切换按钮异常');
+    const lead=nav.querySelector('[data-slot="0"][aria-pressed="true"]');
+    if(!lead || !context.visible(lead) || lead.dataset.family!==modelFamily)throw Error('当前系列未挂载');
+    if(mode==='3D')scene.check(context);
+    else if(!panel.querySelector('.galaxy-ms-orbits path'))throw Error('星轨未挂载');
+    return lead;
+  }
   const state = {
-    style:config.style, disposed:false, get anchor(){return anchor;}, get isOpen(){return panel.isConnected;},
+    get style(){return panel.dataset.view;}, disposed:false, get anchor(){return anchor;}, get isOpen(){return panel.isConnected;},
     setMetadata(next){
       windows=next.windows;prices=indexPrices(next.prices);priceLabels=new WeakMap();
       schedule();
@@ -836,13 +942,10 @@ export function installModelSelector(host, config, artwork) {
         if(!open()) throw Error('模型选择器无法展开');
         const p=nativeProps(anchor), cells=list.querySelectorAll('[data-model-id]'), choices=models(p);
         const hasOther=choices.some(o=>familyOfModel(o.model)===otherFamily);
-        if(context.visible(otherCaption.parentElement)!==hasOther)throw Error('其他系列与可见模型目录不一致');
+        if(context.visible(nav.lastElementChild)!==hasOther)throw Error('其他系列与可见模型目录不一致');
         if(!context.visible(panel) || nav.children.length!==families.length || !cells.length ||
            ![...cells].every(b=>choices.some(o=>o.model.model===b.dataset.modelId) && b.querySelector('.galaxy-ms-price')?.textContent)) throw Error('模型或定价行未正确挂载');
-        const lead=nav.querySelector('[data-slot="0"][aria-pressed="true"]');
-        if(!lead || !context.visible(lead) || panel.dataset.view!==this.style)throw Error('视图或当前系列未挂载');
-        if(scene)scene.check(context);
-        else if(!panel.querySelector('.galaxy-ms-orbits path'))throw Error('星轨未挂载');
+        const lead=checkView(context,this.style);
         // Switching a family now commits the model. Inspect its target without writing user preferences.
         const target=latestInFamily(choices,lead.dataset.family);
         if(target && ![...cells].some(b=>b.dataset.modelId===target.model))throw Error('系列默认型号未显示在星轨中');
@@ -872,18 +975,34 @@ export function installModelSelector(host, config, artwork) {
         if(!pending && efforts(current(p)).includes(selected) &&
            (currentEfforts[range.value]!==selected || ticks.querySelector('[aria-pressed=true]')?.dataset.effort!==selected))
           throw Error('推理强度滑块或选中项与 Codex 不一致');
-        // Exercise dismissal only for a panel opened by this check. Preserve an existing panel as-is.
+        // Never move a user's open panel or save a test view. The switch and
+        // restoration are synchronous, before any GPU frame can be submitted.
+        if(!alreadyOpen && !pending){
+          const before=this.style, other=before==='2D'?'3D':'2D';
+          const model=p.model, tier=p.selectedServiceTier, level=nativeEffort(p);
+          try {
+            switchView(other,false);
+            checkView(context,other);
+            const current=nativeProps(anchor);
+            if(!list.contains(cells[0]) || current?.model!==model || current.selectedServiceTier!==tier || nativeEffort(current)!==level)
+              throw Error('切换视图改变了模型或档位');
+          } finally {switchView(before,false);}
+          checkView(context,before);
+        }
         if(!alreadyOpen){
           const escape=new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true});
           panel.dispatchEvent(escape);
           if(panel.isConnected || !escape.defaultPrevented || document.activeElement!==anchor)throw Error('Esc 未能关闭星轨并恢复焦点');
         }
-        return {status:'passed',summary:this.style+' 星系、系列默认型号、价格、速度图标和推理强度正常',details:alreadyOpen?[]:['Esc 可关闭星轨并恢复焦点']};
+        return {status:'passed',summary:this.style+' 星系、视图切换按钮、型号与档位正常',details:alreadyOpen?[]:['Esc 可关闭星轨并恢复焦点']};
       } finally { if(!alreadyOpen){close();if(focus?.isConnected)focus.focus({preventScroll:true});} }
     },
     dispose(){
       this.disposed=true;clearPending();cancelAnimationFrame(frame);lifetime.abort();mutations.disconnect();
-      languageChanges.disconnect();nativeChanges.disconnect();close();visuals.dispose();undecorate();style.remove();anchor=null;
+      languageChanges.disconnect();nativeChanges.disconnect();close();
+      for(const view of views.values())view.visuals.dispose();
+      views.clear();
+      undecorate();style.remove();viewStyle.remove();anchor=null;
     }
   };
   mutations.observe(document.documentElement,{childList:true,subtree:true,attributes:true,

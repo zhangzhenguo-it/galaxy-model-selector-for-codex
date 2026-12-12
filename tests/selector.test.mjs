@@ -35,7 +35,7 @@ test('unrecognized destinations and embedded frames never install a picker',asyn
   assert.equal(observed.size,0);
 });
 
-test('a fresh launch defaults to 2D and reinjection replaces only a different view',async()=>{
+test('reinjection keeps a single picker and does not reset its view',async()=>{
   const {context,observed}=page();
   assert.equal(await classic.runInContext(context),true);
   const first=context.__galaxyModelSelector;
@@ -46,18 +46,23 @@ test('a fresh launch defaults to 2D and reinjection replaces only a different vi
   assert.equal(first.anchor,null);
   const initial=observed.size;
   assert.ok(initial>0);
-  await payload('2D').runInContext(context);
-  assert.equal(context.__galaxyModelSelector,first);
   assert.equal(await spatial.runInContext(context),true);
-  assert.equal(first.disposed,true);
+  assert.equal(context.__galaxyModelSelector,first);
+  assert.equal(first.style,'2D');
+  assert.equal(observed.size,initial);
+  first.dispose();
+  assert.equal(observed.size,0);
+  assert.equal(context.__galaxyModelSelector,undefined);
+
+  // A legacy command line argument can still seed a new installation.
+  await spatial.runInContext(context);
   const second=context.__galaxyModelSelector;
   assert.equal(second.style,'3D');
   assert.equal(second.isOpen,false);
   assert.equal(observed.size,initial);
   await classic.runInContext(context);
-  assert.equal(second.disposed,true);
-  assert.equal(context.__galaxyModelSelector.style,'2D');
-  context.__galaxyModelSelector.dispose();
+  assert.equal(context.__galaxyModelSelector,second);
+  assert.equal(second.style,'3D');
+  second.dispose();
   assert.equal(observed.size,0);
-  assert.equal(context.__galaxyModelSelector,undefined);
 });

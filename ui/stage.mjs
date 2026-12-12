@@ -54,6 +54,7 @@ export function createModelOrbit(panel, nav, list, listen, switchFamily, dismiss
   }
   listen(nav,'keydown',navigate);
   if(scene)listen(list,'keydown',e=>{
+    if(!stage.isConnected)return;
     navigate(e);
     if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowDown','ArrowUp'].includes(e.key))return;
     const next=e.key==='ArrowDown' ? 'nextElementSibling' : 'previousElementSibling';

@@ -112,7 +112,7 @@ export function createOrbitPaths(panel, list, listen) {
     if(fringe.getAttribute('visibility')!==visibility)fringe.setAttribute('visibility',visibility);
     for(;used<pins.length;used++)if(pins[used].getAttribute('visibility')!=='hidden')pins[used].setAttribute('visibility','hidden');
   }
-  function queueLinks(){if(!frame && panel.isConnected)frame=requestAnimationFrame(paintLinks);}
+  function queueLinks(){if(!frame && stage.isConnected)frame=requestAnimationFrame(paintLinks);}
   listen(list,'scroll',queueLinks);
   return {queueLinks,layoutFamilies,detach(){cancelAnimationFrame(frame);frame=0;}};
 }

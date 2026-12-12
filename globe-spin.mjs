@@ -265,7 +265,7 @@ function createGlobeSpin(nav, listen, requestMap) {
       paint(start);
       canvas.removeAttribute('data-globe-frozen');
       canvas.setAttribute('data-turning','');
-      const still=icon.firstElementChild;
+      const still=icon.querySelector('canvas[data-globe-frozen]');
       if(still && still!==canvas){
         still.replaceWith(canvas);
         still.width=still.height=1;

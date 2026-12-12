@@ -8,7 +8,7 @@ Node.js launches the desktop client, reads local configuration, and sends a page
 | --- | --- |
 | `launch-macos.command`, `launch-windows.cmd` | Change to the script directory and forward view arguments to Node. |
 | `launch.mjs` | Locate the desktop app, validate prices, send the selector to main pages available at startup, and exit after confirmation. |
-| `selector.mjs` | Check the page URL, assemble the selected view, and manage its lifetime in the document. |
+| `selector.mjs` | Check the page URL, bundle both views, and manage its lifetime in the document. |
 | `ui/mode.mjs` | Read the committed product mode and observe changes to the mode or active page. |
 | `ui/picker.mjs`, `ui/stage.mjs` | Share the native control, model and effort selection, gestures, placement, and focus restoration across both views. |
 | `ui/orbit.mjs`, `globe-spin.mjs` | Draw 2D paths and model connectors and rotate the artwork on hover. |
@@ -19,11 +19,17 @@ Node.js launches the desktop client, reads local configuration, and sends a page
 
 ## From launch to the panel
 
-1. **Start the app.** The launcher accepts a positional view or `--type`. It defaults to 2D and stops on invalid values. It reads the price file and the two maps for that view, obtains a free local port, and starts Codex with the debugger bound to loopback. It requests the local target list only during startup. See the [Electron command-line switches](https://www.electronjs.org/docs/latest/api/command-line-switches).
+1. **Start the app.** The launcher validates any optional initial view, reads prices and both pairs of compressed surface maps, obtains a free local port, and starts Codex with the debugger bound to loopback. It requests the local target list only during startup. See the [Electron command-line switches](https://www.electronjs.org/docs/latest/api/command-line-switches).
 2. **Find the chat windows.** The launcher connects through Chrome DevTools Protocol over WebSocket. When available in Node.js 22.4 or later, it uses the built-in client. Otherwise it loads the [bundled ws client](./vendor/ws/README.md). The launcher sends the selector, prices, and artwork to eligible top-level pages in the instance it started. The page waits for DOM readiness and confirms the installed version before the launcher disconnects. Eligible addresses are `app://-/index.html` and the specific desktop switch or recovery variants listed in the code.
 3. **Find the active chat's model button.** `watchCodexMode` reads the sidebar product switcher and excludes Chat and Work. While the mode is unknown, only mode detection runs. Leaving Codex removes the picker, cancels pending actions, and releases rendering resources. Returning to Codex reuses the resources already delivered to the document. `installModelSelector` locates the native model button next to the composer. `nativeProps` walks up the button's React Fiber tree to find the component with a model list and a selection callback. This depends on Codex internals. If the required data is unavailable, the native button continues to work.
-4. **Render on demand.** The page receives one renderer, its CSS, and the corresponding maps. The model button uses thumbnails before the panel opens. The 2D view draws SVG paths and decodes globe maps on hover. The 3D view places a transparent canvas over the active chat color. It generates the galaxy procedurally and decodes textures as the Sun, Earth, or Moon becomes visible. If WebGL 2 is unavailable or the context is lost, static artwork takes its place. Both views keep the controls in HTML.
-5. **React to window changes.** Composer replacement, chat switches, and model button attribute changes trigger incremental refreshes. The 2D view batches connector layout once per frame for up to eight visible rows. The 3D view stops drawing frames when the window is hidden or the animation settles. A page reload destroys document state. A new window needs its own installation.
+4. **Render on demand.** Both renderers ship in one script. Only the thumbnail strip is displayed before the panel opens. Each stage is created on first use, with only the active stage and its CSS mounted. The 2D view draws SVG paths and decodes globe maps on hover. The 3D view places a transparent canvas over the active chat color. It generates the galaxy procedurally and decodes textures as the Sun, Earth, or Moon becomes visible. If WebGL 2 is unavailable or the context is lost, static artwork takes its place. Both views keep the controls in HTML.
+5. **React to window changes.** Composer replacement, chat switches, and model button attribute changes trigger incremental refreshes. The 2D view batches connector layout once per frame for up to eight visible rows. The 3D view follows `requestAnimationFrame` at the cadence supplied by the system, with elapsed time controlling motion. Drawing stops when the window is hidden or the animation settles. A page reload destroys document state. A new window needs its own installation.
+
+## Switching views
+
+The 2D and 3D buttons switch stages inside the same dialog. Both stages share the model list, controls and pending selection. Switching cancels outstanding animation frames, disconnects the previous layout observers and releases its textures. The picker keeps compiled shaders for reuse. Switching views never calls a native model or tier callback.
+
+A fresh profile starts in 2D. The picker saves a manual change in `localStorage` under `galaxyModelSelector.view`. The optional launch argument overrides the initial view for that launch. A same-version injection refreshes metadata without resetting the current view. If storage is unavailable, changes still work in the current document.
 
 ## Catalog and selection
 
@@ -57,6 +63,6 @@ The selector prefers the live model's `contextWindow`. When absent, it uses `con
 | The panel opens but a model or speed change does not apply | `models`, `speeds`, `select`, and the native callback signatures. Check disabled choices and chat isolation first. |
 | A new family appears in Other | Update family recognition, artwork, and orbit layout while retaining support for unknown models. |
 
-Run `node --test` from the project root to check page isolation, the 2D default, and cleanup when replacing the installed view. These checks use an isolated Node context and do not start Codex.
+Run `node --test` from the project root to check page isolation, the 2D default, legacy launch arguments, and reuse of an existing picker. These checks use an isolated Node context and do not start Codex.
 
 Increment `VERSION` in `selector.mjs` after changing the page script. Quit the desktop app and run the launcher again. Use test models to verify Escape, manual speed changes, and chat switching without sending model requests.
