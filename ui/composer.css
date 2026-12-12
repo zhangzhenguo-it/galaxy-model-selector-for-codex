@@ -1,0 +1,34 @@
+:root {
+  --galaxy-ms-ink:#241e35; --galaxy-ms-muted:#554d68;
+  --galaxy-ms-surface:252 250 255; --galaxy-ms-haze:204 180 252; --galaxy-ms-line:#bcb0cf;
+}
+:root:is([data-theme="dark"],.dark,.dark-mode) {
+  --galaxy-ms-ink:#f8f4ff; --galaxy-ms-muted:#d2c9dc;
+  --galaxy-ms-surface:25 24 32; --galaxy-ms-haze:73 50 112; --galaxy-ms-line:#61586f;
+}
+[data-galaxy-ms-family=Sol],[data-celestial=Sol]{--galaxy-ms-pos:0%}
+[data-galaxy-ms-family=Astra],[data-celestial=Astra]{--galaxy-ms-pos:25%}
+[data-galaxy-ms-family=Terra],[data-celestial=Terra]{--galaxy-ms-pos:50%}
+[data-galaxy-ms-family=Luna],[data-celestial=Luna]{--galaxy-ms-pos:75%}
+button[data-galaxy-ms-label] > :not([data-galaxy-ms-speed-icon],[data-galaxy-ms-effort]){display:none!important}
+button[data-galaxy-ms-label]{display:inline-flex;gap:4px;align-items:center;max-width:100%}
+button[data-galaxy-ms-label]:focus-visible{box-shadow:none}
+button[data-galaxy-ms-label]:focus-visible::after{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
+button[data-galaxy-ms-label] > [data-galaxy-ms-speed-icon]{display:block;order:-1;width:14px;height:14px;flex:none;pointer-events:none;color:var(--color-text,var(--galaxy-ms-ink))}
+/* Keep the image out of inherited custom properties. Changing just a family
+   color must not tokenize the entire Base64 sprite again for every icon. */
+button[data-galaxy-ms-label]::before,#galaxy-model-selector [data-celestial],
+#galaxy-model-selector[data-view="2D"] [data-family=Astra][data-slot="0"]::after {
+  background-image:url("__THUMBS__");
+  background-position:var(--galaxy-ms-pos,100%) center;
+  background-size:500% 100%;
+  background-repeat:no-repeat;
+}
+button[data-galaxy-ms-label]::before{content:"";display:inline-block;width:18px;height:18px;flex:none}
+button[data-galaxy-ms-label][data-galaxy-ms-family="Astra"]::before{transform:scale(1.4)}
+:root:is([data-theme="dark"],.electron-dark,.dark,.dark-mode):not([data-theme="light"]) button[data-galaxy-ms-label][data-galaxy-ms-family="Astra"]::before{margin-inline:5px;transform:scale(1.85)}
+button[data-galaxy-ms-label]::after{content:attr(data-galaxy-ms-label);color:var(--color-token-text-primary,var(--galaxy-ms-ink));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button[data-galaxy-ms-label] > [data-galaxy-ms-effort]{display:inline-flex;order:1;flex:none;gap:4px;white-space:nowrap;pointer-events:none;color:var(--color-text-tertiary,inherit)}
+button[data-galaxy-ms-label][data-selected-reasoning-effort="ultra"] > [data-galaxy-ms-effort]{color:var(--color-chart-purple,inherit)}
+button[data-galaxy-ms-label][data-selected-reasoning-effort="persistent"] > [data-galaxy-ms-effort]{color:var(--color-text-persistent,inherit)}
+button[data-galaxy-ms-label] > [data-galaxy-ms-effort]::before{content:"·";color:var(--color-text-tertiary,inherit)}

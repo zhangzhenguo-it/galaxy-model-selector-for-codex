@@ -7,7 +7,7 @@ if ! command -v node >/dev/null; then
   if [[ -t 0 ]]; then read -k 1 '?Press any key to close.'; fi
   exit 1
 fi
-node ./launch.mjs
+node ./launch.mjs "$@"
 rc=$?
 if (( rc != 0 )) && [[ -t 0 ]]; then read -k 1 '?Press any key to close.'; fi
 exit $rc

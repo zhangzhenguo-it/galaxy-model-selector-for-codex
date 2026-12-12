@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { createServer } from 'node:net';
 import { spawn, execFileSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { makePageScript, isChatPage, VERSION } from './selector.mjs';
+import { makePageScript, isChatPage, selectorType, VERSION } from './selector.mjs';
 
 const local = '127.0.0.1';
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
@@ -15,7 +15,16 @@ const name = 'Galaxy Model Selector';
 const isFile = async p => Boolean(p && await stat(p).then(s=>s.isFile(),()=>false));
 const short = e => e?.message || String(e);
 
-async function settings() {
+const usage = 'Usage: node launch.mjs [2d|3d]  or  node launch.mjs --type 2d|3d  (default: 2d)';
+
+function launchType(args) {
+  if (!args.length) return selectorType();
+  if (args.length===1) return selectorType(args[0].replace(/^--type=/,''));
+  if (args.length===2 && args[0]==='--type') return selectorType(args[1]);
+  throw Error(usage);
+}
+
+async function settings(type) {
   let prices;
   try {
     prices = JSON.parse((await readFile(new URL('./prices.json',import.meta.url),'utf8')).replace(/^\uFEFF/,''));
@@ -35,11 +44,15 @@ async function settings() {
     for (const m of cache.models || []) if (typeof m.slug==='string' && Number.isSafeInteger(m.context_window) && m.context_window>0)
       windows[m.slug.trim().toLowerCase()]=m.context_window;
   } catch { /* No catalog yet. The live model may still provide its window. */ }
+  // The launcher exits after installation, so send the two maps needed by
+  // this view once. The page decodes them only when a body becomes visible.
+  const spatial=type==='3D';
   const maps = await Promise.all(['terra','luna'].map(async key => {
-    const data = await readFile(new URL('./surfaces/'+key+'-map.webp',import.meta.url));
-    return [key+'Map','data:image/webp;base64,'+data.toString('base64')];
+    const image=key+(spatial?'-material':'-map')+'.webp';
+    const data = await readFile(new URL('./surfaces/'+image,import.meta.url));
+    return [key+(spatial?'-material':'Map'),'data:image/webp;base64,'+data.toString('base64')];
   }));
-  return makePageScript(prices,windows,Object.fromEntries(maps));
+  return makePageScript(prices,windows,Object.fromEntries(maps),type);
 }
 
 const runText = (exe,args) => execFileSync(exe,args,{encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','ignore'],timeout:12000}).trim();
@@ -153,8 +166,11 @@ async function injectOnce(port,child,source) {
 
 async function main(){
   if(nodeMajor<20)throw Error('Install Node.js 20.0.0 or later');
-  const source=await settings(),exe=await findApp(),port=await freePort();
-  console.log(name+' '+VERSION+'\nLaunching '+exe);
+  const argsIn=process.argv.slice(2);
+  if (argsIn.length===1 && ['--help','-h'].includes(argsIn[0])) {console.log(usage);return;}
+  const type=launchType(argsIn);
+  const source=await settings(type),exe=await findApp(),port=await freePort();
+  console.log(name+' '+VERSION+' ('+type+')\nLaunching '+exe);
   const args=['--remote-debugging-address='+local,'--remote-debugging-port='+port];
   // Keep Chromium's single-instance lock in the same profile if Codex was explicitly given one.
   const profile=process.env.CODEX_ELECTRON_USER_DATA_PATH;

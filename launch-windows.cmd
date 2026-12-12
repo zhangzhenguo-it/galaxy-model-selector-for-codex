@@ -9,7 +9,7 @@ if errorlevel 1 (
   popd
   exit /b 1
 )
-node.exe ".\launch.mjs"
+node.exe ".\launch.mjs" %*
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" pause
 popd

@@ -8,21 +8,9 @@ The selector follows the Codex interface language. Selecting Chinese manually or
 
 **Tested on macOS. The Windows launcher still needs testing on Windows.** Sign in with your usual Codex account.
 
-## Screenshots
-
-Both screenshots show GPT-6.2-Sol with Ultrafast speed and XHigh reasoning effort.
-
-**Light theme**
-
-![Sol in the light theme with reference prices and context windows for three models](./docs/images/galaxy-selector-light-en.png)
-
-**Dark theme**
-
-![Sol in the dark theme with orange paths linking the Sun to the model list](./docs/images/galaxy-selector-dark-en.png)
-
 ## Quick start
 
-Install the Codex desktop app and [Node.js](https://nodejs.org/) **20.0.0 or later**. For a new Node installation, choose a supported LTS release. Keep the downloaded directory structure intact, including `vendor/`. The launchers run directly with Node.js.
+Install the Codex desktop app and [Node.js](https://nodejs.org/) **20.0.0 or later**. For a new Node installation, choose a supported LTS release. Keep the downloaded directory structure intact, including `ui/`, `surfaces/` and `vendor/`. The launchers run directly with Node.js.
 
 | Platform | Launch |
 | --- | --- |
@@ -33,17 +21,36 @@ When you see `Installation complete`, the launcher exits and you can close the t
 
 The selector stays available as you switch chats in the same window. For a new window or after a full page reload, save your work, quit Codex completely, and run the launcher again.
 
-You can also run this command from a terminal in the project directory on either platform.
+## Choose a view
 
-```sh
-node launch.mjs
-```
+**Double-click a launcher or omit the argument for 2D.** To start in 3D, quit Codex completely and run the command for your platform from the project directory. The argument is case-insensitive and applies to one launch.
+
+| Entry point | 2D orbit (default) | 3D galaxy |
+| --- | --- | --- |
+| macOS | `./launch-macos.command` | `./launch-macos.command 3d` |
+| Windows PowerShell | `.\launch-windows.cmd` | `.\launch-windows.cmd 3d` |
+| Node.js | `node launch.mjs` | `node launch.mjs 3d` |
+
+All three accept `--type 2d`, `--type 3d` and `--type=3d`. Run `node launch.mjs --help` for usage. Invalid arguments stop the launcher before it starts the app.
+
+The selector waits for the window to enter Codex mode. Switching to Chat or Work restores the native controls. Returning to Codex brings back the selected view.
+
+## Screenshots
+
+The screenshots use a sample catalog. Codex determines the models and settings available to your account.
+
+| View | Light | Dark |
+| --- | --- | --- |
+| 2D orbit | ![Sol in the light theme](./docs/images/galaxy-selector-light-en.png) | ![Sol in the dark theme](./docs/images/galaxy-selector-dark-en.png) |
+| 3D galaxy | ![Astra with a light background](./docs/images/galaxy-3d-light-en.png) | ![Terra with city lights on its night side](./docs/images/galaxy-3d-dark-en.png) |
 
 ## Using the selector
 
-- **Hover over a celestial body.** The Sun, Earth, and Moon enlarge and rotate. Astra enlarges by 16% as its spiral arms turn in the plane of the inclined disk. Moving the pointer away pauses the rotation. Hover again to resume from the same angle. With Reduce Motion enabled, hovering only enlarges the artwork.
+- **Hover in 2D.** The Sun, Earth, and Moon enlarge and rotate. Astra enlarges by 16% as its spiral arms turn in the plane of the inclined disk. Moving the pointer away pauses the rotation. Hover again to resume from the same angle. With Reduce Motion enabled, hovering only enlarges the artwork.
+- **Explore in 3D.** Move the pointer or drag horizontally to shift the view. The sky fades into the active chat background. Rendering stops when the scene settles and respects Reduce Motion. If WebGL 2 is unavailable, a static image keeps all controls usable.
 - **Switch families.** Click a celestial body, drag the orbit sideways, or focus a family button and use the arrow keys. Switching selects the highest available version in the new family. Click a specific model to choose it. Reopening the panel retains your selection.
-- **Adjust speed and reasoning effort.** The model button next to the composer shows the active reasoning level in the same color as the native Codex control. Open the orbit to change speed or reasoning effort. When you switch models, speed follows the Codex setting.
+- **Adjust speed and reasoning effort.** The model button next to the composer shows the active reasoning level in the same color as the native Codex control. Open the orbit to change speed or reasoning effort. When you switch models, speed follows the Codex setting. If the target model lacks the current effort level, the picker uses the closest available one. Switching back in the same chat restores your previous choice until you explicitly pick a different effort.
+- **Ultra and Full access.** When the chat already uses Full access, selecting Ultra in this picker keeps that permission without the combination prompt. The picker never enables Full access. Native controls, unrelated prompts, and unrecognized confirmation flows retain their normal behavior.
 - **Inspect model information.** Each row shows reference prices for input, cached input, and output, plus the context window when known. The Other family appears when the client has a visible model outside the named families.
 - **Close or disable the selector.** Press `Esc` to close the panel and return focus to the model button. To restore the native selector, fully quit Codex and reopen it from its app icon.
 
